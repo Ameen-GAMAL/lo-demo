@@ -83,7 +83,7 @@ export function guidedDraft(note, days = 365) {
           : focus === 'date'
             ? t('On what date do you plan to pay?', 'ما التاريخ الذي تخطط للدفع فيه؟')
             : ''
-  return { local: true, note, kind, fields, missing, focus, question }
+  return { local: true, guided: true, note, kind, fields, missing, focus, question }
 }
 
 export function purchaseDraft(note) {
@@ -115,11 +115,18 @@ export function purchaseDraft(note) {
 export async function interpret(note, track, signal) {
   cleanNote(note)
   const language = ar ? 'ar' : 'en'
+  if (track === 'personal') {
+    const guidance = guidedDraft(note, 365)
+    if (guidance?.kind === 'goal') return { ...guidance, note, track, language }
+  }
   let read
   try {
     read = await post('agent-read', { revision: ++revision, language, track, note }, signal)
   } catch (err) {
     if (signal.aborted || track !== 'personal') throw err
+    const guidance = guidedDraft(note, 365)
+    if (guidance && (guidance.kind === 'goal' || guidance.missing.length))
+      return { ...guidance, note, track, language }
     const { intent, amount, date } = localRead(note, 365)
     if (!['cost', 'expense', 'income', 'delay'].includes(intent)) {
       const draft = purchaseDraft(note)
@@ -144,6 +151,20 @@ export async function interpret(note, track, signal) {
       read.focus = 'amount'
       read.question = t('What is the amount in KD?', 'كم المبلغ بالدينار؟')
       read.guided = true
+    }
+  }
+  if (track === 'personal') {
+    const required = read.kind === 'delay' ? ['date'] : ['amount', 'date']
+    const missing = required.filter((field) => !read.fields[field])
+    if (missing.length) {
+      read.missing = missing
+      read.guided = true
+      read.focus = missing[0]
+      if (!read.question || read.question === 'Are these details right?')
+        read.question =
+          read.focus === 'date'
+            ? t('What exact date should I use?', 'ما التاريخ المحدد الذي أستخدمه؟')
+            : t('What amount should I use in KD?', 'ما المبلغ الذي أستخدمه بالدينار؟')
     }
   }
   return { ...read, note, track, language }
@@ -272,8 +293,43 @@ export const personalKinds = () => ({
   extra: t('Extra income, once', 'دخل إضافي مرة واحدة'),
   income: t('Change monthly income', 'تعديل الدخل الشهري'),
   delay: t('Delay next income', 'تأجيل الدخل القادم'),
+  goal: t('Savings goal', 'هدف ادخار'),
 })
-export function personalReview(a, s) {
+export function personalReview(a, s, plan) {
+  if (a.goalPreview) {
+    const goal = a.goalPreview.goal
+    return `<main class="agentReview">
+      <div class="quickEyebrow">${icon('spark')}${t('LŌ · Savings plan', 'لو · خطة ادخار')}</div>
+      <h1>${goal?.feasible ? t('This goal fits the current forecast.', 'هذا الهدف يناسب التوقعات الحالية.') : t('Adjust this goal before adding it.', 'عدّل الهدف قبل إضافته.')}</h1>
+      <blockquote dir="auto">${esc(a.note)}</blockquote>
+      ${plan.goalImpact(a.goalPreview)}
+      <div class="setupActions">${btn('agentGoalRecalculate', t('Recalculate plan', 'أعد حساب الخطة'), 'chart', 'border')}${goal?.feasible ? btn('agentGoalApply', t('Add savings plan', 'أضف خطة الادخار'), 'check', 'primary') : ''}</div>
+      ${btn('agentBack', t('Reject plan', 'ارفض الخطة'), 'close', 'link')}
+    </main>`
+  }
+  if (a.missing?.length) {
+    const field = a.missing[0]
+    const isAmount = ['target', 'amount'].includes(field)
+    const label =
+      field === 'target'
+        ? t('Goal amount in KD', 'مبلغ الهدف بالدينار')
+        : field === 'amount'
+          ? t('Amount in KD', 'المبلغ بالدينار')
+          : a.kind === 'goal'
+            ? t('Target date', 'تاريخ الهدف')
+            : t('Exact date', 'التاريخ المحدد')
+    const value = a.fields[field] || ''
+    return `<main class="agentReview"><h1>${t('One detail at a time', 'تفصيل واحد كل مرة')}</h1>
+      <form id="personalReview" class="setupForm">
+        <blockquote dir="auto">${esc(a.note)}</blockquote>
+        ${followUp(a)}
+        <label>${label}<input name="${field}" dir="ltr" ${isAmount ? 'inputmode="decimal" maxlength="10" placeholder="Example: 1500"' : `type="date" min="${START}" max="${dateAt(364)}"`} value="${esc(digits(value))}" required></label>
+        <small>${isAmount ? t('KD only · up to six whole digits and three decimal places.', 'الدينار الكويتي فقط · حتى 6 أرقام صحيحة و3 عشرية.') : t('Choose a date within the one-year forecast.', 'اختر تاريخاً ضمن توقعات السنة.')}</small>
+        ${a.local ? t('Local calculation · No AI calls', 'حساب محلي · بدون اتصال بالذكاء الاصطناعي') : t('The financial calculation stays local.', 'يظل الحساب المالي محلياً.')}
+        <div id="agentError" role="alert" class="amber"></div>
+        <div class="setupActions">${btn('agentBack', t('Back', 'رجوع'), 'prev', 'border')}<button class="primary" type="submit">${t('Continue', 'متابعة')}</button></div>
+      </form></main>`
+  }
   if (a.preview) {
     const {
       calculated: { before, after },
@@ -298,6 +354,7 @@ export function personalReview(a, s) {
    ${btn('agentBack', t('Ask another question', 'اسأل سؤالًا آخر'), 'prev', 'link')}</main>`
   }
   const date = a.fields.date || ''
+  const goal = a.kind === 'goal'
   return `<main class="agentReview"><h1>${t('Check your decision', 'راجع قرارك')}</h1>
  <form id="personalReview" class="setupForm">
  <blockquote dir="auto">${esc(a.note)}</blockquote>
@@ -306,8 +363,8 @@ export function personalReview(a, s) {
    .map(([id, name]) => `<option value="${id}" ${a.kind === id ? 'selected' : ''}>${name}</option>`)
    .join('')}</select></label>
  <div class="setupPair">
- <label ${a.kind === 'delay' ? 'hidden' : ''}>${t('Amount in KD', 'المبلغ بالدينار')}<input name="amount" dir="ltr" inputmode="decimal" value="${esc(digits(a.fields.amount || ''))}" ${a.kind === 'delay' ? 'disabled' : 'required'}></label>
- <label>${t('Payment date', 'تاريخ الدفعة')}<input name="date" dir="ltr" required type="date" min="${START}" max="${dateAt(364)}" value="${esc(date)}"></label></div>
+ <label ${a.kind === 'delay' ? 'hidden' : ''}>${goal ? t('Goal amount in KD', 'مبلغ الهدف بالدينار') : t('Amount in KD', 'المبلغ بالدينار')}<input name="amount" dir="ltr" inputmode="decimal" value="${esc(digits(a.fields.amount || a.fields.target || ''))}" ${a.kind === 'delay' ? 'disabled' : 'required'}></label>
+ <label>${goal ? t('Target date', 'تاريخ الهدف') : t('Payment date', 'تاريخ الدفعة')}<input name="date" dir="ltr" required type="date" min="${START}" max="${dateAt(364)}" value="${esc(date)}"></label></div>
  <small>${a.local ? t('Local calculation · No AI calls', 'حساب محلي · بدون اتصال بالذكاء الاصطناعي') : t('LŌ calculates locally. Only result flags go to free AI models for explanation.', 'نحسب محليًا ونرسل مؤشرات النتيجة فقط للنماذج المجانية لشرحها.')}</small>
  <div id="agentError" role="alert" class="amber"></div>
  <div class="setupActions">${btn('agentBack', t('Back', 'رجوع'), 'prev', 'border')}<button class="primary" type="submit">${a.local ? t('Compare locally', 'قارن محليًا') : runLabel()}</button></div>

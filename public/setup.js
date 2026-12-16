@@ -135,7 +135,7 @@ function ask(state, s, configured) {
 }
 
 import { companyPage } from './companyView.js'
-export function setupPage(state, s, configured, profiles = {}) {
+export function setupPage(state, s, configured, profiles = {}, plan) {
   const b = state.business
   const canSave =
     !state.dashboard &&
@@ -163,7 +163,7 @@ export function setupPage(state, s, configured, profiles = {}) {
       <div class="quickTools">${!state.working && !state.saving && !state.agent && ((b && !b.kind) || (!b && step === 2)) ? btn('exitCompany', t('Change twin', 'تغيير التوأم'), 'twin', 'link') : ''}${btn('lang', t('العربية', 'English'), 'globe', 'quickLang')}</div>
     </header>
     ${controls ? '<div class="loControls">' + controls + '</div>' : ''}
-    ${state.dashboard ? profileHome(profiles) : state.saving ? profileForm(state, profiles) : state.working ? loading(state.working) : state.agent ? personalReview(state.agent, s) : state.business ? companyPage(state.business, configured) : step === 0 ? welcome() : step === 1 ? setupFields(state.draft, state.editing) : ask(state, s, configured)}
+    ${state.dashboard ? profileHome(profiles) : state.saving ? profileForm(state, profiles) : state.working ? loading(state.working) : state.agent ? personalReview(state.agent, s, plan) : state.business ? companyPage(state.business, configured) : step === 0 ? welcome() : step === 1 ? setupFields(state.draft, state.editing) : ask(state, s, configured)}
     <footer>${icon('shield')}${t('Fictional data only · No bank connection · Only saved setups persist', 'بيانات افتراضية فقط · لا يوجد ربط بنكي · تبقى الإعدادات المحفوظة فقط')}</footer>
   </div>`
 }

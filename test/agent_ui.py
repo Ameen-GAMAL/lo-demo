@@ -40,13 +40,14 @@ def run_case(b,url,case):
     p.wait_for_selector('.agentAsk, main p.amber')
     if not p.locator('.agentAsk').count():
         raise AssertionError(('read failed',track,lang,u.errors))
-    actual=p.input_value('#companyKind' if company else '#personalReview [name=kind]')
-    if actual!=kind:
-        raise AssertionError(actual)
+    selector='#companyKind' if company else '#personalReview [name=kind]'
+    if p.locator(selector).count() and p.input_value(selector)!=kind:
+        raise AssertionError(p.input_value(selector))
     for key,val in fields.items():
         el=p.locator('main [name="'+key+'"]')
-        if el.evaluate('e=>e.tagName')=='SELECT':el.select_option(val)
-        else:el.fill(val)
+        if el.count():
+            if el.evaluate('e=>e.tagName')=='SELECT':el.select_option(val)
+            else:el.fill(val)
     p.click('main [type=submit]')
     p.wait_for_selector('.agentReply, .agentFallback, #companyError:not(:empty), #agentError:not(:empty)')
     if p.locator('.agentReply').count():
@@ -79,20 +80,63 @@ def local_review(b,url,offline):
     p.fill('#firstDecision',cases[1 if offline else 3][2])
     p.click('#askTwin [type=submit]')
     p.wait_for_selector('#personalReview')
-    assert p.input_value('[name=date]')==('2026-12-17' if offline else '2026-12-18')
     if offline:
-        assert p.input_value('[name=amount]')==''
-        p.fill('[name=amount]','150')
+        for _ in range(3):
+            if p.locator('.agentValues').count(): break
+            field=p.locator('#personalReview input').first
+            name=field.get_attribute('name')
+            assert name in ('amount','date'),name
+            field.fill('150' if name=='amount' else '2026-12-17')
+            p.click('#personalReview [type=submit]')
+        p.wait_for_selector('.agentValues')
     else:
+        assert p.input_value('[name=date]')=='2026-12-18'
         assert p.input_value('[name=amount]')=='8'
         assert p.input_value('[name=kind]')=='cost'
-    p.click('#personalReview [type=submit]')
+        p.click('#personalReview [type=submit]')
     p.wait_for_selector('.agentValues')
     assert len(calls)==(0 if offline else 1)
     assert not u.errors,u.errors
     u.fits()
     p.close()
     print('PASS local review', 'offline' if offline else 'after 502',flush=True)
+
+def guided_goal(b,url,lang):
+    u=UI(b,url,open_page=False)
+    p=u.p
+    p.set_default_timeout(5500)
+    calls=[]
+    p.route('**/api/mode',lambda r:r.fulfill(json={'configured':True}))
+    p.route('**/api/agent-*',lambda r:(calls.append(r.request.url),r.fulfill(status=503,json={'error':'not expected'})))
+    p.goto(url)
+    if lang=='ar':u.click('lang')
+    u.click('generate')
+    p.click('#buildTwin button[type=submit]')
+    p.fill('#firstDecision','I want to buy a car' if lang=='en' else 'أبي أشتري سيارة')
+    p.click('#askTwin [type=submit]')
+    p.wait_for_selector('#personalReview [name=target]')
+    assert ('What total amount' in u.text('.agentAsk')) if lang=='en' else ('المبلغ الإجمالي' in u.text('.agentAsk'))
+    p.fill('#personalReview [name=target]','1')
+    p.click('#personalReview [type=submit]')
+    p.wait_for_selector('#personalReview [name=date]')
+    assert ('exact date' in u.text('.agentAsk')) if lang=='en' else ('التاريخ المحدد' in u.text('.agentAsk'))
+    p.fill('#personalReview [name=date]','2027-12-13')
+    p.click('#personalReview [type=submit]')
+    p.wait_for_selector('.goalForecast')
+    assert not calls,calls
+    p.fill('#goalTarget','1')
+    p.fill('#goalDate','2027-12-13')
+    p.click('[data-act=agentGoalRecalculate]')
+    p.wait_for_selector('.goalForecast')
+    if not p.locator('[data-act=agentGoalApply]').count():
+        raise AssertionError(('goal should fit the default forecast',u.text('.goalForecast')))
+    p.click('[data-act=agentGoalApply]')
+    p.wait_for_selector('.planNotes')
+    assert 'Savings goal' in u.text('.planNotes') or 'هدف ادخار' in u.text('.planNotes')
+    assert not u.errors,u.errors
+    u.fits()
+    p.close()
+    print('PASS guided goal',lang,flush=True)
 
 if __name__=='__main__':
     proc,url=server()
@@ -103,6 +147,8 @@ if __name__=='__main__':
                 run_case(b,url+'/',case)
             for offline in [True,False]:
                 local_review(b,url+'/',offline)
+            for lang in ['en','ar']:
+                guided_goal(b,url+'/',lang)
             b.close()
     finally:
         proc.terminate()

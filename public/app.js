@@ -585,7 +585,7 @@ function render(graphFocus = false) {
     return
   }
   root.innerHTML = setup
-    ? setupPage(setup, s, configured, profiles)
+    ? setupPage(setup, s, configured, profiles, plan)
     : header() +
       '<main class="wrap">' +
       (home
@@ -978,8 +978,9 @@ async function runDecisionAgent(stage) {
     if (state.working === job && setup === state) {
       state.working = null
       moveSetup()
-      if (stage === 'read' && target.agent) {
-        const el = root.querySelector('[name="' + CSS.escape(target.agent.focus) + '"]')
+      const draft = b ? target.agent : state.agent
+      if (stage === 'read' && draft) {
+        const el = root.querySelector('[name="' + CSS.escape(draft.focus) + '"]')
         if (el) el.focus({ preventScroll: true })
       }
     }
@@ -989,8 +990,46 @@ function confirmPersonal() {
   const a = setup.agent
   try {
     const f = new FormData($('#personalReview'))
+    if (a.missing?.length) {
+      const field = a.missing[0]
+      const value = f.get(field)
+      if (field === 'target' || field === 'amount') {
+        if (fils(value) <= 0) throw Error('amount')
+        a.fields[field] = value
+      } else {
+        if (!validDate(value) || indexOfDay(value) < 0 || indexOfDay(value) > 364) throw Error('date')
+        a.fields.date = value
+      }
+      const required =
+        a.kind === 'goal' ? ['target', 'date'] : a.kind === 'delay' ? ['date'] : ['amount', 'date']
+      a.missing = required.filter((key) => !a.fields[key])
+      if (a.missing.length) {
+        a.focus = a.missing[0]
+        a.question = guidedQuestion(a.kind, a.focus)
+        return moveSetup()
+      }
+      a.guided = false
+      if (a.kind === 'goal') {
+        a.goalPreview = plan.previewGoal(s, fils(a.fields.target), a.fields.date)
+        return moveSetup()
+      }
+      a.fields = { date: a.fields.date, amount: a.fields.amount || '' }
+      a.preview = plan.previewNote(s, { ...a.fields, intent: a.kind, quote: a.note })
+      if (a.local) {
+        a.answer = { error: true }
+        return moveSetup()
+      }
+      return runDecisionAgent('explain')
+    }
     a.kind = f.get('kind')
     a.fields = { date: f.get('date'), amount: f.get('amount') || '' }
+    if (a.kind === 'goal') {
+      const target = fils(a.fields.amount)
+      if (target <= 0) throw Error('amount')
+      a.fields.target = a.fields.amount
+      a.goalPreview = plan.previewGoal(s, target, a.fields.date)
+      return moveSetup()
+    }
     a.preview = plan.previewNote(s, { ...a.fields, intent: a.kind, quote: a.note })
   } catch (err) {
     $('#agentError').textContent = errorText(err.message)
@@ -1090,6 +1129,27 @@ function setupChoice(id) {
   }
   if (id === 'agentBack') {
     setup.agent = null
+    moveSetup()
+    return
+  }
+  if (id === 'agentGoalRecalculate') {
+    const a = setup.agent
+    try {
+      const deadline = $('#goalDate').value
+      if (!validDate(deadline) || indexOfDay(deadline) < 0 || indexOfDay(deadline) > 364)
+        throw Error('date')
+      a.goalPreview = plan.previewGoal(s, fils($('#goalTarget').value), deadline)
+      moveSetup()
+    } catch (err) {
+      $('#agentError').textContent = errorText(err.message)
+    }
+    return
+  }
+  if (id === 'agentGoalApply') {
+    plan.applyGoal(setup.agent.goalPreview, false)
+    revision++
+    setup = null
+    clearNote()
     moveSetup()
     return
   }
