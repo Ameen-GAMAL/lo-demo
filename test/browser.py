@@ -658,8 +658,52 @@ def planner(b, url):
     p.keyboard.press("Escape")
     u.click("audit")
     assert "KD 100" in u.text("dialog")
+    p.keyboard.press("Escape")
     u.close()
-    print("PASS planner notes, safe date, stress and ledger", flush=True)
+    u = UI(b, url, open_page=False)
+    p = u.p
+    p.goto(url + "#overview")
+    p.wait_for_selector(".homeHead")
+    before = u.text(".planNotes")
+    p.locator('#app [data-act="note"]').click()
+    p.fill("#note", "I want to buy a car")
+    u.click("read")
+    p.wait_for_selector("#guidedValue")
+    assert "What total amount" in u.text("dialog")
+    assert p.locator("blockquote").inner_text() == "I want to buy a car"
+    p.fill("#guidedValue", "5")
+    u.click("guideContinue")
+    assert p.locator("#guidedValue").get_attribute("type") == "date"
+    p.fill("#guidedValue", "2027-06-30")
+    u.click("guideContinue")
+    p.wait_for_selector(".goalForecast")
+    assert any(
+        phrase in u.text("dialog")
+        for phrase in ("This goal fits", "هذا الهدف يناسب")
+    )
+    assert u.text(".planNotes") == before
+    u.click("goalApply")
+    assert any(
+        phrase in u.text(".planNotes") for phrase in ("Savings goal", "هدف ادخار")
+    )
+    if p.locator("html").get_attribute("lang") != "ar":
+        u.click("lang")
+    u.click("note")
+    p.fill("#note", "أبي أشتري سيارة")
+    u.click("read")
+    p.wait_for_selector("#guidedValue")
+    assert "كم المبلغ الإجمالي" in u.text("dialog")
+    p.fill("#guidedValue", "5")
+    u.click("guideContinue")
+    p.fill("#guidedValue", "2027-06-30")
+    u.click("guideContinue")
+    assert "هذا الهدف يناسب التوقعات الحالية" in u.text("dialog")
+    before_cancel = u.text(".planNotes")
+    u.click("close")
+    assert u.text(".planNotes") == before_cancel
+    assert not u.errors, u.errors
+    u.close()
+    print("PASS planner notes, guided goal, safe date, stress and ledger", flush=True)
 
 
 def run():

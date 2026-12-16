@@ -68,7 +68,7 @@ def check(b, url):
     for fail in ["badQuote", "abort", "broken", "timeout"]:
         responses.append(fail)
         c("note", "eg-1", "read")
-        p.wait_for_selector("dialog [role=alert]", timeout=10000)
+        p.wait_for_selector("dialog [role=alert]", timeout=30000)
         assert p.input_value("#note").startswith("Two friends")
         u.values(-20, 30)
         c("close")

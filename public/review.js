@@ -7,6 +7,7 @@ export const examples = (phone = false, home = false) =>
         t('Monthly cost KD 8 from 2026-12-18', 'مصروف شهري 8 د.ك من 2026-12-18'),
         t('Monthly income KD 90 from 2026-12-25', 'دخل شهري 90 د.ك من 2026-12-25'),
         t('Delay income to 2027-01-14', 'تأخير الدخل إلى 2027-01-14'),
+        t('Save KD 600 by 2027-06-30', 'ادّخر 600 د.ك إلى 2027-06-30'),
       ]
     : phone
       ? [
@@ -55,8 +56,8 @@ export function errorText(code) {
         'أدخل مبلغ صحيح بالدينار، بحد أقصى 6 خانات صحيحة و3 عشرية.'
       ),
       date: t(
-        'Choose an exact supported date in range. Use YYYY-MM-DD for monthly changes.',
-        'حدد تاريخ ضمن الفترة. للتغيير الشهري اكتب السنة ثم الشهر ثم اليوم بالشرطات.'
+        `Choose a date from ${dateAt(0)} to ${dateAt(364)}. Use YYYY-MM-DD for monthly changes.`,
+        `اختر تاريخاً من ${dateAt(0)} إلى ${dateAt(364)}. للتغيير الشهري اكتب السنة ثم الشهر ثم اليوم بالشرطات.`
       ),
       multiple: t(
         'Can you give one change and one common payment date at a time?',
@@ -166,6 +167,35 @@ function reading(n, s, phone) {
   )
 }
 export function notePanel(n, s, configured, phone = false, plan = null) {
+  if (n.guided) {
+    const g = n.guided
+    const amountField = ['target', 'amount'].includes(g.focus)
+    const label =
+      g.focus === 'target'
+        ? t('Target amount in KD', 'مبلغ الهدف بالدينار')
+        : g.focus === 'amount'
+          ? t('Purchase price in KD', 'سعر الشراء بالدينار')
+          : t('Exact date', 'التاريخ المحدد')
+    const range = `min="${dateAt(0)}" max="${dateAt(364)}"`
+    return `<div class="tag">${t('LŌ · One detail at a time', 'لو · تفصيل واحد كل مرة')}</div>
+      <blockquote dir="auto">${esc(n.raw)}</blockquote>
+      <section class="guidedClarification">
+        <div class="agentAsk"><div>${icon('spark')}${g.kind === 'goal' ? t('Savings goal', 'هدف ادخار') : t('Purchase check', 'فحص شراء')}</div><p dir="auto">${esc(g.question)}</p></div>
+        <label for="guidedValue">${label}
+          <input id="guidedValue" dir="ltr" ${amountField ? 'inputmode="decimal" maxlength="10" placeholder="Example: 1500"' : `type="date" ${range}`} value="${esc(g.value || (amountField ? g.fields[g.focus] || '' : ''))}" autocomplete="off">
+        </label>
+        <small>${amountField ? t('KD only · up to six whole digits and three decimal places.', 'الدينار الكويتي فقط · حتى 6 أرقام صحيحة و3 عشرية.') : t('Choose a date within the one-year forecast.', 'اختر تاريخاً ضمن توقعات السنة.')}</small>
+        ${g.error ? `<p class="amber" role="alert">${errorText(g.error)}</p>` : ''}
+        <div class="guidedActions">${btn('guideContinue', t('Continue', 'متابعة'), 'next', 'primary')}${btn('guideEdit', t('Edit request', 'عدّل الطلب'), 'sliders', 'border')}${btn('close', t('Cancel', 'إلغاء'), 'close', 'link')}</div>
+      </section>`
+  }
+  if (n.goalPlan) {
+    return `<div class="tag">${n.goalPlan.goal?.feasible ? t('Savings plan · ready to review', 'خطة ادخار · جاهزة للمراجعة') : t('Savings plan · adjust before adding', 'خطة ادخار · عدّلها قبل الإضافة')}</div>
+      <blockquote dir="auto">${esc(n.raw)}</blockquote>
+      ${plan.goalImpact(n.goalPlan)}
+      ${n.error ? `<p class="amber" role="alert">${errorText(n.error)}</p>` : ''}
+      <div class="guidedActions">${btn('goalRecalculate', t('Recalculate plan', 'أعد حساب الخطة'), 'chart', 'border')}${n.goalPlan.goal?.feasible ? btn('goalApply', t('Add savings plan', 'أضف خطة الادخار'), 'check', 'primary') : ''}${btn('close', t('Cancel', 'إلغاء'), 'close', 'link')}</div>`
+  }
   if (n.read) {
     const purchase = plan && n.read.intent === 'expense'
     const date = purchase && pretty(n.updates.next[n.updates.at].date)
@@ -185,13 +215,13 @@ export function notePanel(n, s, configured, phone = false, plan = null) {
  ${n.error ? btn('applyLocal', t('Apply with offline rules', 'طبّق بالقواعد المحلية'), 'offline', 'border') : ''}
  ${btn('close', t('Cancel', 'إلغاء'), '', 'border')}`
   }
-  return `<div class="tag">${configured ? t('Private AI configured · optional', 'الذكاء الاصطناعي مهيأ · اختياري') : t('Offline rehearsal · Limited example rules', 'تجربة بدون اتصال · قواعد أمثلة محدودة')}</div>
- <label for="note">${t('One fictional message or expense. Leave out personal details.', 'رسالة أو مصروف افتراضي واحد. لا تكتب معلومات شخصية.')}</label>
- <textarea id="note" dir="auto" rows="3" maxlength="450" ${n.busy ? 'readonly' : ''} placeholder="${plan ? examples(false, true)[0] : phone ? examples(true)[0] : t('A friend will pay on Saturday', 'واحد من الربع بيدفع السبت')}">${esc(n.raw)}</textarea>
+  return `<div class="tag">${configured ? t('Private AI configured · optional', 'الذكاء الاصطناعي مهيأ · اختياري') : t('Offline rehearsal · guided changes and savings goals', 'تجربة بدون اتصال · تغييرات وأهداف ادخار موجهة')}</div>
+ <label for="note">${t('Describe one fictional purchase, change, or savings goal. I’ll ask for missing details.', 'اكتب شراء أو تغيير أو هدف ادخار افتراضي واحد. سأسأل عن التفاصيل الناقصة.')}</label>
+ <textarea id="note" dir="auto" rows="3" maxlength="450" ${n.busy ? 'readonly' : ''} placeholder="${plan ? t('I want to buy a car', 'أبي أشتري سيارة') : phone ? examples(true)[0] : t('A friend will pay on Saturday', 'واحد من الربع بيدفع السبت')}">${esc(n.raw)}</textarea>
  <div class="chips">${examples(phone, !!plan)
    .map((x, i) => btn('eg-' + i, esc(x), '', 'chip', 'dir="auto"'))
    .join('')}</div>
- <small>${t('Weekdays mean 14–20 Dec. Use a full date for later events.', 'أيام الأسبوع تعني 14 إلى 20 ديسمبر. للأيام التالية اكتب التاريخ كامل.')}</small>
+ <small>${t('Weekdays mean 14–20 Dec. Goal dates must use YYYY-MM-DD within the forecast.', 'أيام الأسبوع تعني 14 إلى 20 ديسمبر. اكتب تاريخ الهدف YYYY-MM-DD ضمن فترة التوقع.')}</small>
  ${n.error ? `<p class="amber" role="alert">${errorText(n.error)}</p>` : ''}
  ${configured ? `<small>${t('AI sends this fictional note to free models and, after review, anonymous scenario flags. No CSV.', 'تُرسل الملاحظة الافتراضية لنماذج مجانية وبعد المراجعة ملخص حالة بدون بيانات شخصية. ما نرسل الملف.')}</small>` : ''}
  ${btn('read', n.busy ? t('Reading note…', 'جاري القراءة…') : configured ? t('Read with AI', 'اقرأ بالذكاء الاصطناعي') : t('Review the assumption', 'راجع الافتراض'), 'spark', 'primary', n.busy ? 'disabled' : '')}

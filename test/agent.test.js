@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { agentRequest } from '../agentApi.js'
 import { inspectBudget } from '../key-check.js'
 import { localRead, draftWeekday } from '../public/intent.js'
+import { guidedDraft } from '../public/decisionAgent.js'
 const parse = (track, note) =>
   agentRequest('/api/agent-read', { track, note, revision: 3, language: 'en' })
 const ask = {
@@ -35,6 +36,29 @@ test('personal interpretation grounds the weekday and amount', () => {
     ],
   })
   assert.deepEqual(result.fields, { date: '2026-12-17', amount: '150' })
+})
+test('guided purchase and savings questions request only the missing detail', () => {
+  const car = guidedDraft('I want to buy a car')
+  assert.equal(car.kind, 'goal')
+  assert.equal(car.focus, 'target')
+  assert.deepEqual(car.missing, ['target', 'date'])
+
+  const saved = guidedDraft('Save KD 600 by 2027-06-30')
+  assert.equal(saved.kind, 'goal')
+  assert.deepEqual(saved.fields, { target: '600', date: '2027-06-30' })
+  assert.deepEqual(saved.missing, [])
+
+  const purchase = guidedDraft('I want to buy a car on 2026-12-20')
+  assert.equal(purchase.kind, 'expense')
+  assert.equal(purchase.focus, 'amount')
+  assert.equal(purchase.fields.date, '2026-12-20')
+
+  const arabic = guidedDraft('أبي أشتري سيارة')
+  assert.equal(arabic.kind, 'goal')
+  assert.equal(arabic.focus, 'target')
+  const outOfRange = guidedDraft('Save KD 600 by 2028-01-01')
+  assert.equal(outOfRange.fields.date, '')
+  assert.equal(outOfRange.focus, 'date')
 })
 test('observations exclude private figures and restrict actions and invented amounts', () => {
   const body = {

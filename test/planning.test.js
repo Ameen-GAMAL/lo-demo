@@ -1,10 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { project, laterPurchase, stress } from '../public/planning.js'
+import { project, laterPurchase, savingsGoalPlan, stress } from '../public/planning.js'
 import { fromHistory, parseCSV } from '../public/history.js'
 import { presets } from '../public/examples.js'
 import { buildTwin, setupDraft } from '../public/setup.js'
 import { localRead } from '../public/intent.js'
+import { dateAt } from '../public/core.js'
 test('setup separates actual fictional history from editable estimates', () => {
   for (const [id, opening, projected] of [
     ['student', 230, 250],
@@ -77,6 +78,21 @@ test('monthly savings stop at the exact target with a smaller last transfer', ()
   assert.equal(after.close, 470000 - 35001)
   assert.equal(details[0].count, 3)
   assert.equal(after.days[details[0].goal].date, '2027-02-17')
+})
+test('goal plans use the next safe monthly date and reject targets that break the reserve', () => {
+  const nextPay = project(twin).receipts[0]
+  const goal = savingsGoalPlan(twin, 10000, '2027-06-30')
+  assert.equal(goal.item.type, 'save')
+  assert.equal(goal.item.date, dateAt(nextPay.day + 1))
+  assert.equal(goal.feasible, true)
+  assert.ok(goal.completionDate <= '2027-06-30')
+  assert.equal(goal.calculated.after.feasible, true)
+
+  const tooLarge = savingsGoalPlan(twin, 500000000, '2027-01-14')
+  assert.equal(tooLarge.feasible, false)
+  assert.ok(tooLarge.maxSafe < tooLarge.required)
+  assert.equal(tooLarge.calculated.after.feasible, false)
+  assert.equal(tooLarge.safeFeasible, true)
 })
 test('delaying a receipt removes it from the short window and pays only once later', () => {
   const delay = {

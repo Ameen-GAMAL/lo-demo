@@ -98,6 +98,86 @@ export function project(s, items = [], days = 30) {
   return { before, after, details, receipts: events.filter((e) => e.value > 0) }
 }
 
+export function savingsGoalPlan(s, target, deadline, baseItems = []) {
+  money(target, 1)
+  check(validDate(deadline), 'date')
+  const end = indexOfDay(deadline)
+  within(end)
+  const baseline = project(s, baseItems, 365)
+  const nextIncome = baseline.receipts.sort((a, b) => a.day - b.day)[0]
+  const afterPayday = nextIncome ? nextIncome.day + 1 : 0
+  const initialDay = afterPayday <= end ? afterPayday : 0
+  const usedDays = new Set(
+    baseItems
+      .filter((item) => item.kind === 'save' && item.repeat === 'monthly')
+      .map((item) => Number(item.date.slice(-2)))
+  )
+  const firstDay = Array.from(
+    { length: Math.min(31, end - initialDay + 1) },
+    (_, offset) => initialDay + offset
+  ).find((day) => !usedDays.has(Number(dateAt(day).slice(-2))))
+  if (firstDay === undefined)
+    return { feasible: false, count: 0, required: null, maxSafe: 0, target, deadline }
+  const firstDate = dateAt(firstDay)
+  const dates = occurrences(
+    {
+      day: Number(firstDate.slice(-2)),
+      from: firstDate,
+      until: deadline,
+      clamp: true,
+    },
+    firstDate,
+    365
+  )
+  if (!dates.length) return { feasible: false, count: 0, required: null, maxSafe: 0, target, deadline }
+
+  const count = dates.length
+  const required = Math.ceil(target / count)
+  const item = {
+    type: 'save',
+    kind: 'save',
+    name: 'Savings goal',
+    amount: required,
+    target,
+    date: firstDate,
+    repeat: 'monthly',
+    until: deadline,
+  }
+  const calculated = project(s, [...baseItems, item], 365)
+  const reached = calculated.details[baseItems.length].goal
+  const completionDate = reached === null ? null : dateAt(reached)
+  const feasible = calculated.after.feasible && completionDate !== null && completionDate <= deadline
+
+  const withAmount = (amount) => ({
+    ...item,
+    amount,
+    until: dateAt(364),
+  })
+  let low = 0
+  let high = target
+  while (low < high) {
+    const middle = Math.floor((low + high + 1) / 2)
+    if (project(s, [...baseItems, withAmount(middle)], 365).after.feasible) low = middle
+    else high = middle - 1
+  }
+  const safe = low ? project(s, [...baseItems, withAmount(low)], 365) : null
+  const safeReached = safe?.details[baseItems.length].goal
+  return {
+    feasible,
+    baselineFeasible: baseline.after.feasible,
+    baselineLow: baseline.after.low,
+    item,
+    calculated,
+    completionDate,
+    count,
+    required,
+    maxSafe: low,
+    safeFeasible: safe ? safe.after.feasible : true,
+    safeLow: safe?.after.low ?? baseline.after.low,
+    safeCompletionDate: safeReached === null || safeReached === undefined ? null : dateAt(safeReached),
+  }
+}
+
 // A one-off cost paid before income must move beyond every day it leaves below reserve.
 // Verify the candidate against the full ledger, including events before the purchase.
 export function laterPurchase(s, items, days, index, result = project(s, items, days)) {

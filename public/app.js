@@ -1,6 +1,7 @@
 import { loadProfiles, persist, snapshot, restoreDraft } from './profiles.js'
 import {
   interpret,
+  guidedDraft,
   explainCompany,
   explainPersonal,
   unavailable,
@@ -49,6 +50,7 @@ import {
   decimal,
   fils,
   indexOfDay,
+  validDate,
   sensitive,
 } from './core.js'
 import {
@@ -632,6 +634,87 @@ function render(graphFocus = false) {
           .map((el) => el.innerText)
           .join(' · ')
 }
+function guidedQuestion(kind, field) {
+  if (field === 'target')
+    return t('What total amount are you aiming to save?', 'كم المبلغ الإجمالي الذي تريد ادخاره؟')
+  if (field === 'amount') return t('What price should I use in KD?', 'ما السعر الذي أستخدمه بالدينار؟')
+  return kind === 'goal'
+    ? t(
+        'By what exact date would you like to reach the goal?',
+        'ما التاريخ المحدد الذي تريد بلوغ الهدف فيه؟'
+      )
+    : t('On what date do you plan to pay?', 'ما التاريخ الذي تخطط للدفع فيه؟')
+}
+function presentGuidance(guided) {
+  note.busy = false
+  const required = guided.kind === 'goal' ? ['target', 'date'] : ['amount', 'date']
+  guided.missing = required.filter((field) => !guided.fields[field])
+  guided.focus = guided.missing[0] || 'confirm'
+  guided.value = ''
+  guided.error = ''
+  if (guided.focus !== 'confirm') {
+    guided.question = guidedQuestion(guided.kind, guided.focus)
+    note.guided = guided
+    note.goalPlan = null
+    note.live = false
+    note.error = ''
+    render()
+    $('#guidedValue')?.focus({ preventScroll: true })
+    return
+  }
+  note.guided = null
+  note.error = ''
+  note.live = false
+  if (guided.kind === 'goal') {
+    const goalPlan = plan.previewGoal(s, fils(guided.fields.target), guided.fields.date)
+    note.read = {
+      intent: 'goal',
+      amount: guided.fields.target,
+      date: guided.fields.date,
+      quote: note.raw,
+    }
+    note.goalPlan = goalPlan
+  } else {
+    const read = {
+      intent: 'expense',
+      amount: guided.fields.amount,
+      date: guided.fields.date,
+      quote: note.raw,
+    }
+    note.read = read
+    note.updates = plan.previewNote(s, read)
+  }
+  render()
+  box.querySelector(guided.kind === 'goal' ? '.goalForecast' : '.decisionImpact')?.focus({
+    preventScroll: true,
+  })
+}
+function continueGuidance() {
+  const guided = note.guided
+  if (!guided || note.busy) return
+  const value = $('#guidedValue')?.value.trim() || ''
+  try {
+    if (['target', 'amount'].includes(guided.focus)) {
+      const amount = fils(value)
+      if (!amount) throw Error('amount')
+      guided.fields[guided.focus] = decimal(amount)
+    } else {
+      const index = indexOfDay(value)
+      if (!validDate(value) || index < 0 || index >= 365) throw Error('date')
+      guided.fields.date = value
+    }
+    presentGuidance(guided)
+  } catch (err) {
+    note.guided = guided
+    note.goalPlan = null
+    note.read = null
+    note.updates = null
+    guided.value = value
+    guided.error = errorText(err.message)
+    render()
+    $('#guidedValue')?.focus({ preventScroll: true })
+  }
+}
 async function review(id) {
   const n = note
   if (n.busy || n.rev !== revision) return
@@ -651,6 +734,13 @@ async function review(id) {
         (read.intent !== 'expense' || !/\bphone\b|تلفون|هاتف|موبايل/i.test(n.raw))
       )
         read = { reason: 'unsupported' }
+      if (home && !['currency', 'private', 'receipt'].includes(read.reason)) {
+        const guided = guidedDraft(n.raw, days)
+        if (guided && (guided.kind === 'goal' || read.reason)) {
+          presentGuidance(guided)
+          return
+        }
+      }
       if (!read.reason && live) {
         render()
         const data = await post(
@@ -1335,6 +1425,44 @@ async function act(id) {
     }
     render()
     box.querySelector('.decisionImpact')?.focus()
+    return
+  }
+  if (id === 'guideContinue') return continueGuidance()
+  if (id === 'guideEdit') {
+    note.guided = null
+    note.error = ''
+    render()
+    $('#note')?.focus()
+    return
+  }
+  if (id === 'goalRecalculate') {
+    try {
+      const target = fils($('#goalTarget').value)
+      const date = $('#goalDate').value
+      if (!target) throw Error('amount')
+      const index = indexOfDay(date)
+      if (!validDate(date) || index < 0 || index >= 365) throw Error('date')
+      note.goalPlan = plan.previewGoal(s, target, date)
+      note.read = { intent: 'goal', amount: decimal(target), date, quote: note.raw }
+      note.error = ''
+    } catch (err) {
+      note.error = errorText(err.message)
+    }
+    render()
+    $('#goalTarget')?.focus({ preventScroll: true })
+    return
+  }
+  if (id === 'goalApply' && note.goalPlan) {
+    try {
+      plan.applyGoal(note.goalPlan, note.live)
+      revision++
+      modal = ''
+      clearNote()
+      render()
+    } catch (err) {
+      note.error = errorText(err.message)
+      render()
+    }
     return
   }
   if (['read', 'readLocal', 'apply', 'applyLocal'].includes(id)) return review(id)

@@ -5086,6 +5086,51 @@ select:focus {
   margin-top: 4px;
   font-weight: 580;
 }
+.guidedClarification,
+.goalForecast {
+  display: grid;
+  gap: 13px;
+}
+.guidedClarification > label,
+.goalEdit label {
+  display: grid;
+  gap: 6px;
+  font-weight: 650;
+}
+.guidedClarification input,
+.goalEdit input {
+  width: 100%;
+  min-height: 48px;
+}
+.guidedActions,
+.goalEdit {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.guidedActions button {
+  flex: 1 1 auto;
+}
+.goalForecast {
+  margin: 14px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+.goalForecast > small {
+  color: var(--link);
+  font-weight: 700;
+}
+.goalForecast h3 {
+  margin: 6px 0;
+}
+.goalForecast p {
+  margin: 8px 0;
+}
+.goalEdit > label {
+  flex: 1 1 180px;
+}
 .agentReview,
 .agentWait {
   width: min(100%, 660px);

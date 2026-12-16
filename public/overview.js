@@ -1,4 +1,4 @@
-import { project, laterPurchase, stress } from './planning.js'
+import { project, laterPurchase, savingsGoalPlan, stress } from './planning.js'
 import { t, btn, icon, kd, esc, cash, pretty, digits, pressed } from './ui.js'
 import { dateAt, decimal, fils, indexOfDay, occurrences, WINDOWS, isIncomeRule } from './core.js'
 import { labels, source } from './copy.js'
@@ -202,6 +202,58 @@ export function workspace() {
     draft.later = laterPurchase(s, draft.next, draft.n, draft.at, draft.calculated)
     return draft
   }
+  function previewGoal(s, target, deadline) {
+    update(s)
+    const goal = savingsGoalPlan(s, target, deadline, items)
+    return goal.item
+      ? { ...proposal(s, goal.item), goal, reserve: s.reserve }
+      : { goal, reserve: s.reserve }
+  }
+  function goalImpact(p) {
+    const goal = p.goal
+    if (!goal?.item)
+      return `<section class="goalForecast" tabindex="-1"><h3>${t('No monthly transfer fits before that date.', 'لا توجد دفعة شهرية قبل هذا التاريخ.')}</h3><p>${t('Choose a later date or a different monthly transfer day.', 'اختر تاريخاً لاحقاً أو يوم تحويل شهري مختلفاً.')}</p><div class="goalEdit"><label>${t('Goal amount · KD', 'مبلغ الهدف · د.ك')}<input id="goalTarget" inputmode="decimal" value="${goal.target ? decimal(goal.target) : ''}" aria-label="${t('Goal amount in KD', 'مبلغ الهدف بالدينار الكويتي')}"></label><label>${t('Target date', 'تاريخ الهدف')}<input id="goalDate" type="date" min="${dateAt(0)}" max="${dateAt(364)}" value="${goal.deadline || dateAt(364)}" aria-label="${t('Target date', 'تاريخ الهدف')}"></label></div></section>`
+    const after = goal.calculated.after
+    const result = goal.feasible
+      ? `<h3>${t('This goal fits the current forecast.', 'هذا الهدف يناسب التوقعات الحالية.')}</h3>
+         <p>${t('Save', 'ادّخر')} <b>${cash(goal.required)}</b> ${t('each month', 'كل شهر')} ${t('starting', 'ابتداءً من')} <b>${pretty(goal.item.date, true)}</b>. ${t('The forecast reaches your target on', 'تصل التوقعات إلى هدفك في')} <b>${pretty(goal.completionDate, true)}</b>.</p>
+         <p>${t('Lowest balance', 'أدنى رصيد')} · <b>${cash(after.low)}</b> · ${fmt(after.lowest.day)} · ${t('Reserve', 'الاحتياطي')} ${cash(p.reserve)}</p>`
+      : `<h3>${t('The goal does not fit by this date.', 'لا يمكن بلوغ الهدف بهذا التاريخ.')}</h3>
+         ${
+           goal.baselineFeasible
+             ? `<p>${t('It needs', 'يتطلب')} <b>${cash(goal.required)}</b> ${t('per monthly transfer. The highest transfer that keeps the reserve in the one-year forecast is', 'لكل تحويل شهري. أعلى تحويل يحافظ على الاحتياطي خلال توقعات سنة هو')} <b>${cash(goal.maxSafe)}</b>.</p>`
+             : `<p>${t('Your current plan already falls below its reserve, so no extra savings transfer can be verified yet.', 'خطتك الحالية تنخفض عن الاحتياطي، لذلك لا يمكن التحقق من أي تحويل ادخار إضافي حالياً.')}</p>`
+         }
+         <p>${
+           goal.safeCompletionDate
+             ? t(
+                 'At that safer pace, the forecast reaches the target on',
+                 'بهذا المعدل الأكثر أماناً، تصل التوقعات إلى الهدف في'
+               ) +
+               ' <b>' +
+               pretty(goal.safeCompletionDate, true) +
+               '</b>.'
+             : t(
+                 'The target is not reached within the one-year forecast at that pace.',
+                 'لا يصل هذا المعدل إلى الهدف خلال توقعات السنة.'
+               )
+         }</p>
+         <p>${t('Lowest balance at the safer pace', 'أدنى رصيد بهذا المعدل الآمن')} · <b>${cash(goal.safeLow)}</b> · ${t('Reserve', 'الاحتياطي')} ${cash(p.reserve)}</p>
+         <p>${t('Nothing has been added to your plan.', 'لم تتم إضافة أي شيء إلى خطتك.')}</p>`
+    return `<section class="goalForecast" tabindex="-1">
+      <small>${t('LŌ savings forecast · scheduled flows only', 'توقعات ادخار لو · التدفقات المجدولة فقط')}</small>
+      ${result}
+      <div class="goalEdit">
+        <label>${t('Goal amount · KD', 'مبلغ الهدف · د.ك')}<input id="goalTarget" inputmode="decimal" value="${decimal(goal.item.target)}" aria-label="${t('Goal amount in KD', 'مبلغ الهدف بالدينار الكويتي')}"></label>
+        <label>${t('Target date', 'تاريخ الهدف')}<input id="goalDate" type="date" min="${dateAt(0)}" max="${dateAt(364)}" value="${goal.item.until}" aria-label="${t('Target date', 'تاريخ الهدف')}"></label>
+      </div>
+    </section>`
+  }
+  function applyGoal(p, live) {
+    if (!p.goal?.feasible) throw Error('infeasible')
+    Object.assign(p.next[p.at], { live, op: 'goal' })
+    commit(p)
+  }
   function applyNote(p, live, op) {
     Object.assign(p.next[p.at], { live, op })
     commit(p)
@@ -221,10 +273,15 @@ export function workspace() {
           )
     const option = later
       ? t(
-          `Buying on <b>${pretty(later.date)}</b> instead keeps at least <b>${cash(later.low)}</b> in your account.`,
-          `لو اشتريت يوم <b>${pretty(later.date)}</b>، ما ينزل رصيدك عن <b>${cash(later.low)}</b>.`
+          `Safer option: pay on <b>${pretty(later.date)}</b> instead. The full forecast keeps at least <b>${cash(later.low)}</b> in your account.`,
+          `الخيار الأكثر أماناً: ادفع يوم <b>${pretty(later.date)}</b>. يحافظ التوقع الكامل على رصيد لا يقل عن <b>${cash(later.low)}</b>.`
         )
-      : ''
+      : !after.feasible
+        ? t(
+            'No later purchase date in this forecast keeps the reserve safe. Reduce the amount or review your assumptions.',
+            'لا يوجد تاريخ شراء لاحق في هذه التوقعات يحافظ على الاحتياطي. خفّض المبلغ أو راجع الافتراضات.'
+          )
+        : ''
     return `<section class="decisionImpact" tabindex="-1">
       <small>${t(`LŌ forecast · ${n} days`, `توقعات لو · ${digits(n)} يوم`)}</small>
       <h3>${title}</h3>
@@ -234,6 +291,18 @@ export function workspace() {
   }
   function description(item) {
     const date = pretty(item.date, true)
+    if (item.kind === 'save')
+      return (
+        t('Savings goal', 'هدف ادخار') +
+        ' · ' +
+        cash(item.amount) +
+        ' / ' +
+        t('month', 'شهر') +
+        ' · ' +
+        cash(item.target) +
+        ' · ' +
+        pretty(item.until, true)
+      )
     if (item.kind === 'delay')
       return (
         t('Move expected income', 'تأجيل الدخل المتوقع') +
@@ -498,6 +567,9 @@ export function workspace() {
     previewNote,
     impact,
     applyNote,
+    previewGoal,
+    goalImpact,
+    applyGoal,
     description,
     audit,
     challenge,

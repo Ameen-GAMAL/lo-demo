@@ -1,5 +1,5 @@
 import { ar, btn, t, esc, icon, cash, pretty, digits } from './ui.js'
-import { dateAt, START, check } from './core.js'
+import { dateAt, START, check, decimal, fils, indexOfDay, validDate } from './core.js'
 import { stress } from './planning.js'
 import { compareCompany, riskFlags, testCompanyPlan } from './company.js'
 import { cleanNote, draftWeekday, localRead } from './intent.js'
@@ -27,6 +27,65 @@ export const loading = (agent) => `<main class="agentWait">
  ${btn('agentCancel', t('Cancel', 'إلغاء'), 'close', 'border')}</main>`
 
 let revision = 0
+export function guidedDraft(note, days = 365) {
+  const text = cleanNote(note)
+  const explicitDate = text.match(/\d{4}-\d\d-\d\d/g) || []
+  const weekdayDate = draftWeekday(note)
+  let date = ''
+  if (
+    explicitDate.length === 1 &&
+    validDate(explicitDate[0]) &&
+    indexOfDay(explicitDate[0]) >= 0 &&
+    indexOfDay(explicitDate[0]) < days
+  )
+    date = explicitDate[0]
+  else if (weekdayDate && indexOfDay(weekdayDate) >= 0 && indexOfDay(weekdayDate) < days)
+    date = weekdayDate
+
+  const withoutDates = text.replace(/\d{4}-\d\d-\d\d/g, ' ')
+  const numbers = withoutDates.match(/\d+(?:\.\d{1,3})?/g) || []
+  let amount = ''
+  if (numbers.length === 1) {
+    try {
+      const value = fils(numbers[0])
+      if (value > 0) amount = decimal(value)
+    } catch {}
+  }
+  const saving =
+    /\b(?:save|saving|save up|savings goal|financial goal|set aside|put away)\b|ادخر|أدخر|ادخار|هدف مالي|أجمع|اجمع|أوفر|اوفر/.test(
+      text
+    )
+  const futurePurchase =
+    /\b(?:i want to buy|i'd like to buy|i would like to buy|i plan to buy|hope to buy)\b|أبي أشتري|ابي اشتري|ودي أشتري|ودي اشتري/.test(
+      text
+    )
+  const purchase =
+    /\b(?:buy|purchase|spend|pay for|car|laptop|phone)\b|أشتري|اشتري|بشتري|شراء|سيارة|سياره|لابتوب|هاتف|تلفون/.test(
+      text
+    )
+  const kind = saving || (futurePurchase && !date) ? 'goal' : purchase ? 'expense' : ''
+  if (!kind) return null
+
+  const fields = kind === 'goal' ? { target: amount, date } : { amount, date }
+  const required = kind === 'goal' ? ['target', 'date'] : ['amount', 'date']
+  const missing = required.filter((field) => !fields[field])
+  const focus = missing[0] || 'confirm'
+  const question =
+    focus === 'target'
+      ? t('What total amount are you aiming to save?', 'كم المبلغ الإجمالي الذي تريد ادخاره؟')
+      : focus === 'amount'
+        ? t('What price should I use in KD?', 'ما السعر الذي أستخدمه بالدينار؟')
+        : focus === 'date' && kind === 'goal'
+          ? t(
+              'By what exact date would you like to reach the goal?',
+              'ما التاريخ المحدد الذي تريد بلوغ الهدف فيه؟'
+            )
+          : focus === 'date'
+            ? t('On what date do you plan to pay?', 'ما التاريخ الذي تخطط للدفع فيه؟')
+            : ''
+  return { local: true, note, kind, fields, missing, focus, question }
+}
+
 export function purchaseDraft(note) {
   const text = cleanNote(note)
   if (
