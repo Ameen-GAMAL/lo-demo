@@ -1,5 +1,10 @@
 """First visit, local profile lifecycle and six decision tours. No paid requests."""
+import os
+
 from browser import launch, server, sync_playwright
+
+os.environ["SUPABASE_URL"] = ""
+os.environ["SUPABASE_PUBLISHABLE_KEY"] = ""
 
 
 def run(b, url):
@@ -38,7 +43,7 @@ def run(b, url):
 
     p.wait_for_selector(".welcome")
     click("account")
-    assert "Cloud saving is not configured" in p.inner_text("#drawer")
+    assert "Cloud sign-in is not enabled" in p.inner_text("#drawer")
     click("close")
     p.wait_for_selector(".welcome")
     assert "history · budget · purchase test" in p.inner_text('[data-act="generate"] .pathFlow')

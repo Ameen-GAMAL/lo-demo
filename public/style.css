@@ -3927,6 +3927,36 @@ select:focus {
   font-size: 16px;
   text-wrap: balance;
 }
+.welcomeCloud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 21px auto 0;
+  padding: 15px 18px;
+  text-align: start;
+  background: linear-gradient(115deg, #f4f4e9, #edf4ef);
+  border: 1px solid #cbd8cb;
+  border-radius: 18px;
+}
+.welcomeCloudCopy {
+  display: grid;
+  gap: 4px;
+}
+.welcomeCloudCopy strong {
+  color: var(--forest);
+  font-size: 15px;
+}
+.welcomeCloudCopy span {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.welcomeCloud button {
+  flex: none;
+  justify-content: center;
+  min-height: 44px;
+}
 .twinPaths,
 .caseBody,
 .auditCols {
@@ -4572,6 +4602,16 @@ select:focus {
   }
   .welcome > p {
     font-size: 14px;
+  }
+  .welcomeCloud {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 11px;
+    margin-top: 16px;
+    padding: 13px;
+  }
+  .welcomeCloud button {
+    width: 100%;
   }
   .twinPaths {
     margin: 19px 0 14px;

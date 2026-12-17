@@ -49,6 +49,7 @@ export async function initializeCloud(refresh = () => {}) {
     notify()
   } catch {
     state.error = t('Cloud access is unavailable. Guest mode still works.', 'التخزين السحابي غير متاح. يظل وضع الضيف متاحًا.')
+    notify()
   }
   return state
 }
@@ -124,7 +125,7 @@ export async function deleteCloudProfile(track) {
 
 export function cloudPanel() {
   if (!state.configured)
-    return `<section class="cloudPanel"><p>${icon('shield')}${t('Cloud saving is not configured. Guest mode and browser-local saving still work.', 'لم يتم إعداد الحفظ السحابي. يظل وضع الضيف والحفظ المحلي متاحين.')}</p><p>${t('Add the Supabase project URL and publishable key in Replit Secrets after creating your Supabase project.', 'أضف رابط مشروع Supabase والمفتاح العام في أسرار Replit بعد إنشاء مشروعك.')}</p></section>`
+    return `<section class="cloudPanel"><p>${icon('shield')}${t('Cloud sign-in is not enabled for this site. You can still use guest mode; your local data is unchanged.', 'تسجيل الدخول السحابي غير مفعّل لهذا الموقع. يمكنك استخدام وضع الضيف، ولن تتغير بياناتك المحلية.')}</p></section>`
   if (!state.user)
     return `<section class="cloudPanel">
       <p>${t('Sign in to sync your saved personal and company profiles, including saved goal schedules. Guest use remains public.', 'سجّل الدخول لمزامنة الملفات الشخصية وملفات الشركة، بما فيها خطط الأهداف المحفوظة. يظل الاستخدام كضيف متاحًا.')}</p>

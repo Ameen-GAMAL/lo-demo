@@ -9,7 +9,7 @@ import { illustration } from './scene.js'
 import { progress } from './quick.js'
 import { t, btn, cash, digits, esc, icon, pretty, pressed, when } from './ui.js'
 
-function welcome() {
+function welcome(cloud = {}) {
   const path = (id, art, title, description, label, flow) =>
     btn(
       id,
@@ -18,9 +18,24 @@ function welcome() {
       '',
       'twinPath'
     )
+  const cloudAccess =
+    cloud.configured || cloud.user
+      ? `<aside class="welcomeCloud">
+          <div class="welcomeCloudCopy">
+            <strong>${cloud.user ? t('Cloud account connected', 'الحساب السحابي متصل') : t('Keep your profiles in sync', 'زامن ملفاتك الشخصية')}</strong>
+            <span>${
+              cloud.user
+                ? `${t('Signed in as', 'تم تسجيل الدخول باسم')} <bdi>${esc(cloud.user.email || '')}</bdi>. ${t('Manage your saved profiles and sync.', 'أدر ملفاتك المحفوظة وزامنها.')}`
+                : t('Sign in or create an account to sync saved personal and company profiles across devices.', 'سجّل الدخول أو أنشئ حسابًا لمزامنة الملفات الشخصية وملفات الشركة بين أجهزتك.')
+            }</span>
+          </div>
+          ${btn('account', cloud.user ? t('Manage cloud account', 'إدارة الحساب السحابي') : t('Sign in or create account', 'تسجيل الدخول أو إنشاء حساب'), 'shield', cloud.user ? 'border' : 'primary')}
+        </aside>`
+      : ''
   return `<main class="welcome">
     <h1>${t('Test a decision before you commit', 'أي قرار تبي تجرّب؟')}</h1>
     <p>${t('Pick a demo, review three months of fictional history, then test your own decision.', 'اختر توأمك المالي. بنجهّز لك سجلًا افتراضيًا لثلاثة أشهر تقدر تراجعه.')}</p>
+    ${cloudAccess}
     <div class="twinPaths">
     ${path('generate', 'wallet', t('Personal', 'قرار شخصي'), t('Can I buy a laptop and still cover my bills?', 'أقدر أشتري لابتوب وأغطي التزاماتي؟'), t('Try personal demo', 'جرّب كفرد'), t('Flow: history · budget · purchase test', 'المسار: السجل · الميزانية · تجربة الشراء'))}
     ${path('company', 'company', t('Company', 'قرار شركة'), t('Can we grow the team and still cover payroll?', 'نقدر نوسّع الفريق ونغطّي الرواتب؟'), t('Try company demo', 'جرّب كشركة'), t('Flow: starting cash · company decision · reserve result', 'المسار: السيولة · قرار الشركة · أثر الاحتياطي'))}
@@ -136,7 +151,7 @@ function ask(state, s, configured) {
 }
 
 import { companyPage } from './companyView.js'
-export function setupPage(state, s, configured, profiles = {}, plan) {
+export function setupPage(state, s, configured, profiles = {}, plan, cloud = {}) {
   const b = state.business
   const canSave =
     !state.dashboard &&
@@ -164,7 +179,7 @@ export function setupPage(state, s, configured, profiles = {}, plan) {
       <div class="quickTools">${!state.working && !state.saving && !state.agent && ((b && !b.kind) || (!b && step === 2)) ? btn('exitCompany', t('Change twin', 'تغيير التوأم'), 'twin', 'link') : ''}${btn('account', t('Cloud account', 'الحساب السحابي'), 'shield', 'link')}${btn('lang', t('العربية', 'English'), 'globe', 'quickLang')}</div>
     </header>
     ${controls ? '<div class="loControls">' + controls + '</div>' : ''}
-    ${state.dashboard ? profileHome(profiles) : state.saving ? profileForm(state, profiles) : state.working ? loading(state.working) : state.agent ? personalReview(state.agent, s, plan) : state.business ? companyPage(state.business, configured) : step === 0 ? welcome() : step === 1 ? setupFields(state.draft, state.editing) : ask(state, s, configured)}
+    ${state.dashboard ? profileHome(profiles) : state.saving ? profileForm(state, profiles) : state.working ? loading(state.working) : state.agent ? personalReview(state.agent, s, plan) : state.business ? companyPage(state.business, configured) : step === 0 ? welcome(cloud) : step === 1 ? setupFields(state.draft, state.editing) : ask(state, s, configured)}
     <footer>${icon('shield')}${t('Fictional data only · No bank connection · Only saved setups persist', 'بيانات افتراضية فقط · لا يوجد ربط بنكي · تبقى الإعدادات المحفوظة فقط')}</footer>
   </div>`
 }

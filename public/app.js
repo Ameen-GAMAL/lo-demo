@@ -118,6 +118,9 @@ let profile,
   mode = 'offline',
   notice = '',
   view = 'twin'
+let authReturnPending =
+  new URLSearchParams(location.search).has('code') ||
+  new URLSearchParams(location.hash.slice(1)).has('access_token')
 let configured = false,
   note,
   controller
@@ -617,7 +620,7 @@ function render(graphFocus = false) {
     return
   }
   root.innerHTML = setup
-    ? setupPage(setup, s, configured, profiles, plan)
+    ? setupPage(setup, s, configured, profiles, plan, cloudState())
     : header() +
       '<main class="wrap">' +
       (home
@@ -1792,4 +1795,23 @@ if (location.protocol !== 'file:' && !document.querySelector('meta[name=mariam]'
       }
     })
     .catch(() => {})
-if (location.protocol !== 'file:') initializeCloud(() => render()).catch(() => {})
+if (location.protocol !== 'file:')
+  initializeCloud(() => {
+    const cloud = cloudState()
+    if (authReturnPending && cloud.ready && cloud.user) {
+      authReturnPending = false
+      modal = 'account'
+      const callbackUrl = new URL(location.href)
+      callbackUrl.searchParams.delete('code')
+      callbackUrl.searchParams.delete('state')
+      const hashParams = new URLSearchParams(callbackUrl.hash.slice(1))
+      if (hashParams.has('access_token') || hashParams.has('refresh_token'))
+        callbackUrl.hash = ''
+      history.replaceState(
+        null,
+        '',
+        callbackUrl.pathname + callbackUrl.search + callbackUrl.hash
+      )
+    }
+    render()
+  }).catch(() => {})

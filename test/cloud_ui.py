@@ -50,6 +50,8 @@ try:
             elif path.startswith("/auth/v1/otp"):
                 auth_emails.append(json.loads(request.post_data)["email"])
                 route.fulfill(status=200, json={})
+            elif path.startswith("/auth/v1/token"):
+                route.fulfill(status=200, json=session)
             elif path.startswith("/rest/v1/lo_profiles") and request.method == "GET":
                 route.fulfill(status=200, json=[row], headers={"content-range": "0-0/1"})
             elif path.startswith("/rest/v1/lo_profiles") and request.method == "POST":
@@ -98,13 +100,24 @@ try:
         guest.on("pageerror", lambda error: errors.append(str(error)))
         guest.route("https://example.supabase.co/**", mock_supabase)
         guest.goto(url)
-        guest.locator('[data-act="account"]').first.click()
+        assert guest.locator(".welcomeCloud").is_visible()
+        assert "Sign in or create account" in guest.locator(".welcomeCloud").inner_text()
+        guest.locator('.welcomeCloud [data-act="account"]').click()
         guest.locator("#cloudSignIn input[name=email]").fill("new@example.com")
         guest.locator("#cloudSignIn button[type=submit]").click()
         guest.wait_for_function(
             "() => document.querySelector('#drawer')?.textContent.includes('Check your email')"
         )
         assert auth_emails == ["new@example.com"]
+        guest.goto(
+            url
+            + "?auth-callback=1#access_token=simulated-access&refresh_token=simulated-refresh"
+            + "&token_type=bearer&expires_in=3600"
+        )
+        guest.wait_for_function(
+            "() => document.querySelector('#drawer')?.open && document.querySelector('#drawer')?.textContent.includes('cloud@example.com')"
+        )
+        assert "Manage cloud account" in guest.locator(".welcomeCloud").inner_text()
         assert not errors, errors
         assert guest.locator(".welcome").count() > 0
         browser.close()
