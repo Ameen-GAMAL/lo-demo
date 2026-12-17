@@ -1,14 +1,33 @@
 import { ar, t, groupedCash as cash, btn, esc, icon, pretty } from './ui.js'
 import { baseKeys, companySeed, validateCompany, companyBaseline } from './company.js'
 import { project } from './planning.js'
-import { normalize, sensitive } from './core.js'
+import { fils, normalize, sensitive, validDate, indexOfDay } from './core.js'
 import { setupDraft, buildTwin, personalIdeas } from './twinSetup.js'
 
 const key = 'lo.profiles.v1'
-export function loadProfiles() {
+function cleanGoals(value) {
+  return Array.isArray(value)
+    ? value
+        .slice(0, 20)
+        .filter((goal) => {
+          try {
+            return (
+              typeof goal.target === 'string' &&
+              fils(goal.target) > 0 &&
+              validDate(goal.deadline) &&
+              indexOfDay(goal.deadline) >= 0 &&
+              indexOfDay(goal.deadline) <= 364
+            )
+          } catch {
+            return false
+          }
+        })
+        .map((goal) => ({ target: normalize(goal.target), deadline: goal.deadline }))
+    : []
+}
+export function normalizeProfiles(raw) {
   const profiles = {}
   try {
-    const raw = JSON.parse(localStorage.getItem(key))
     for (const track of ['personal', 'company']) {
       try {
         const p = raw?.[track]
@@ -36,6 +55,7 @@ export function loadProfiles() {
           buildTwin(d)
           Object.assign(clean, { id: d.id, fields: d.fields })
         }
+        clean.goals = cleanGoals(p.goals)
         profiles[track] = clean
       } catch {}
     }
@@ -51,17 +71,25 @@ export function loadProfiles() {
   } catch {}
   return profiles
 }
+export function loadProfiles() {
+  try {
+    return normalizeProfiles(JSON.parse(localStorage.getItem(key)))
+  } catch {
+    return normalizeProfiles({})
+  }
+}
 export function persist(profiles) {
   if (profiles.active) localStorage.setItem(key, JSON.stringify({ ...profiles, ar }))
   else localStorage.removeItem(key)
 }
-export function snapshot(state, name) {
+export function snapshot(state, name, goals = []) {
   if (state.business)
     return {
       track: 'company',
       manual: state.business.manual === true,
       name,
       base: Object.fromEntries(baseKeys.map((k) => [k, state.business.x[k]])),
+      goals,
     }
   const { id, fields } = state.draft
   const saved = setupDraft(id).fields
@@ -69,7 +97,7 @@ export function snapshot(state, name) {
     if (k.endsWith('Day') && !Number(normalize(fields[k.slice(0, -3)]))) continue
     saved[k] = normalize(fields[k]).trim()
   }
-  return { track: 'personal', name, id, fields: saved }
+  return { track: 'personal', name, id, fields: saved, goals }
 }
 export function restoreDraft(p) {
   return { ...setupDraft(p.id), fields: { ...p.fields } }
@@ -80,7 +108,7 @@ export function profileForm(state, profiles) {
   return `<main class="loHome"><h1>${t('Save this setup', 'احفظ الإعدادات')}</h1>
     <form class="setupForm" id="saveProfile"><label>${t('Profile name', 'اسم الملف')}<input required maxlength="36" name="nickname" autocomplete="off" dir="auto" value="${esc(state.nickname ?? old?.name ?? '')}"></label>
     ${old ? `<p>${t('Saving replaces the setup for', 'الحفظ يستبدل إعدادات')} <bdi>${esc(old.name)}</bdi>.</p>` : ''}
-    <p>${t('This browser will remember your name, language and starting assumptions. Questions and trial decisions stay temporary. Use fictional amounts only.', 'يحفظ هذا المتصفح الاسم واللغة والأرقام الأساسية فقط. الأسئلة والتجارب مؤقتة. استخدم أرقامًا افتراضية فقط.')}</p>
+    <p>${t('This browser remembers your name, language and starting assumptions. Optional cloud sync can carry saved profiles and goal plans across devices. Trial decisions, AI questions and CSV imports stay temporary. Use fictional amounts only.', 'يحفظ هذا المتصفح الاسم واللغة والأرقام الأساسية. تتيح المزامنة السحابية الاختيارية نقل الملفات وأهداف الادخار بين الأجهزة. تبقى التجارب والأسئلة واستيراد CSV مؤقتة. استخدم أرقامًا افتراضية فقط.')}</p>
     <div class="setupActions">${btn('cancelSave', t('Cancel', 'إلغاء'), '', 'border')}<button class="primary" type="submit">${old ? t('Update saved profile', 'تحديث الملف المحفوظ') : t('Save & open home', 'احفظ وافتح الرئيسية')}</button></div>
     <div id="saveError" role="alert"></div></form></main>`
 }
@@ -179,6 +207,8 @@ export function profileHome(profiles) {
     ${schedule(run)}
     <section class="loStart"><h2>${t('What would you like to test?', 'شنو القرار اللي تبي تجرّبه؟')}</h2>
     <div class="loCases">${choices.map(([name, ic], i) => btn('savedCase-' + i, name, ic, 'border')).join('')}${btn('resume', t('My own decision', 'قرار آخر'), 'next', 'primary')}</div></section>
+    ${p.goals?.length ? `<section class="loGoals"><h2>${t('Saved savings goals', 'أهداف الادخار المحفوظة')}</h2><ul>${p.goals.map((goal) => `<li>${cash(fils(goal.target))} · ${t('by', 'قبل')} ${pretty(goal.deadline, true)}</li>`).join('')}</ul></section>` : ''}
     <div class="loBottom">${btn('browse', t('Demos & setup', 'التجارب والإعدادات'), 'spark', 'link')}${btn('forget', t('Remove profile', 'حذف الملف'), '', 'link')}</div>
+    <div class="loBottom">${btn('account', t('Cloud account', 'الحساب السحابي'), 'shield', 'link')}</div>
     <p role="status" id="profileStatus"></p></main>`
 }

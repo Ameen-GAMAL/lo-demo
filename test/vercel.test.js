@@ -49,6 +49,20 @@ async function call(handler, req) {
   return res
 }
 
+test('Vercel config endpoint returns a public Supabase key only', async () => {
+  const handler = makeVercelHandler({
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test-key',
+  })
+  const res = await call(handler, request({ url: '/api/supabase-config' }))
+  assert.equal(res.status, 200)
+  assert.deepEqual(JSON.parse(res.body), {
+    configured: true,
+    url: 'https://example.supabase.co',
+    publishableKey: 'sb_publishable_test-key',
+  })
+})
+
 test('Vercel handler enables the public agent without returning credentials', async () => {
   const handler = makeVercelHandler({
     LO_PUBLIC_AGENT: '1',

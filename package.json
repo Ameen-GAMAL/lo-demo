@@ -9,10 +9,10 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/*.test.js",
-    "test:ui": "python test/browser.py && python test/profiles.py && python test/agent_ui.py && python test/failures.py && python test/layout.py && python test/offline.py && python test/costs.py",
+    "test:ui": "python test/browser.py && python test/profiles.py && python test/cloud_ui.py && python test/agent_ui.py && python test/failures.py && python test/layout.py && python test/offline.py && python test/costs.py",
     "test:a11y": "python test/accessibility.py",
     "rehearse": "python test/rehearse.py",
-    "build": "node offline.js",
+    "build": "node build-supabase.js && node offline.js",
     "format": "prettier --write *.js public/*.js public/*.css public/*.html test/*.js",
     "verify": "npm run build && npm test && npm run test:ui && npm run test:a11y",
     "test:live": "node test/live.js",
@@ -27,5 +27,8 @@
     "axe-core": "4.14.1",
     "esbuild": "0.28.2",
     "prettier": "3.10.3"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1"
   }
 }

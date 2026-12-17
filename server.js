@@ -14,9 +14,13 @@ const types = {
 }
 export function server(handler = api) {
   return createServer(async (req, res) => {
+    let supabaseOrigin = ''
+    try {
+      supabaseOrigin = new URL(process.env.SUPABASE_URL).origin
+    } catch {}
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+      `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'${supabaseOrigin ? ' ' + supabaseOrigin : ''}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`
     )
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'no-referrer')

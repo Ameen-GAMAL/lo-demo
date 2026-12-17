@@ -16,6 +16,17 @@ const spec = (properties) => ({
   required: Object.keys(properties),
   additionalProperties: false,
 })
+function isPublishableSupabaseKey(value) {
+  if (typeof value !== 'string' || !value) return false
+  if (/^sb_publishable_[A-Za-z0-9_-]+$/.test(value)) return true
+  const parts = value.split('.')
+  if (parts.length !== 3) return false
+  try {
+    return JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')).role === 'anon'
+  } catch {
+    return false
+  }
+}
 const nullable = (type) => ({ type: [type, 'null'] })
 const readSchema = spec({
   intent: { type: 'string', enum: intents },
@@ -173,6 +184,23 @@ export function makeApi(
   return async (req, res, path) => {
     const reply = (code, data) =>
       res.writeHead(code, { 'Content-Type': 'application/json' }).end(JSON.stringify(data))
+    if (path === '/api/supabase-config' && req.method === 'GET') {
+      const url =
+        typeof env.SUPABASE_URL === 'string' ? env.SUPABASE_URL.trim().replace(/\/+$/, '') : ''
+      const key = env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY || ''
+      const publishableKey = typeof key === 'string' ? key.trim() : ''
+      let validUrl = false
+      try {
+        const parsed = new URL(url)
+        validUrl = parsed.protocol === 'https:' && parsed.origin === url
+      } catch {}
+      const publicKey = isPublishableSupabaseKey(publishableKey)
+      return reply(200, {
+        configured: validUrl && publicKey,
+        url: validUrl ? url : '',
+        publishableKey: validUrl && publicKey ? publishableKey : '',
+      })
+    }
     const host = req.headers.host
     const privateHost =
       /^(?:localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host) &&

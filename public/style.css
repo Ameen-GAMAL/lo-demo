@@ -5461,6 +5461,37 @@ select:focus {
   color: var(--muted);
   font-weight: 450;
 }
+.loGoals {
+  margin-top: 18px;
+  padding: 15px 19px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+.loGoals h2 {
+  font-size: 17px;
+  margin-bottom: 7px;
+}
+.loGoals ul {
+  margin: 0;
+  padding-inline-start: 20px;
+  color: var(--muted);
+}
+.cloudPanel {
+  display: grid;
+  gap: 15px;
+  padding: 3px;
+}
+.cloudPanel > p {
+  margin: 0;
+}
+.cloudPanel > p .icon {
+  vertical-align: middle;
+  margin-inline-end: 7px;
+}
+.cloudPanel .setupForm {
+  padding: 18px;
+}
 @media (max-width: 880px) {
   .loPanels {
     grid-template-columns: 1fr;

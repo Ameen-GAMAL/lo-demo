@@ -3,7 +3,7 @@
 **Test a financial decision on your twin before spending a single dinar.**  
 قبل لا تدفع دينار، جرّب قرارك على توأمك المالي.
 
-Private competition MVP for UniCODE Kuwait. Use fictional data only. Personal forecasts start on 14 December 2026. The separate company forecast starts on 1 January 2027. No sign-in, database, account connection, message delivery or payments.
+Private competition MVP for UniCODE Kuwait. Use fictional data only. Personal forecasts start on 14 December 2026. The separate company forecast starts on 1 January 2027. Sign-in is optional and used only for profile and goal-plan sync; guest access remains available.
 
 ## Start here
 
@@ -15,9 +15,11 @@ Choose **Company** and type your own question or tap an example to fill the empt
 
 On first visit, choose a personal or company demo, or start the **30-second guided tour** at `/#tour`. Switch between personal purchases and company proposals before comparing two plans. The tour never calls the model.
 
-**Returning visitors.** After reviewing a personal or company setup, select **Save setup** and choose a nickname. This browser can remember one setup per track, the last selected track and language. Reopen the same URL to see projected cash, the lowest balance and a list of scheduled payments. Use **Edit setup**, **Demos & setup** or **Remove profile** to manage your work.
+**Returning visitors.** After reviewing a personal or company setup, select **Save setup** and choose a nickname. This browser can remember one setup per track, the last selected track and language. Saved savings goals travel with that profile. Reopen the same URL to see projected cash, the lowest balance and a list of scheduled payments. Use **Edit setup**, **Demos & setup** or **Remove profile** to manage your work.
 
-Saved settings use browser local storage. Anyone using that browser profile can view them. Use fictional data only. Temporary decisions, AI questions and CSV imports aren't saved. Different ports have separate storage. The standalone file depends on the browser allowing storage for local files.
+Saved settings use browser local storage by default. Anyone using that browser profile can view them. Use fictional data only. Temporary decisions, AI questions and CSV imports aren't saved. Different ports have separate storage. The standalone file depends on the browser allowing storage for local files.
+
+**Optional cloud profiles.** Run `supabase/schema.sql` once in the Supabase SQL Editor. Add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to the app's server environment (or use the legacy public anon JWT as `SUPABASE_ANON_KEY`). Set the same values in Replit Secrets and/or Vercel Environment Variables for each deployment. Add the app's origins to Supabase Auth's Site URL and redirect allow list. Users can open **Cloud account** and email themselves a sign-in link, then explicitly sync this device or load their cloud profiles. Supabase Row Level Security restricts each account to its own rows. Never put a service-role key in either public-key variable; the app does not need one. The offline standalone file remains local-only.
 
 Choose **Company** for a fictional Kuwaiti fintech with three months of cash history. Test a hiring plan, a software contract or a new branch. Edit the company costs or the specific proposal, select a six- or twelve-month horizon and try a late collection. Tap a plan and month to audit payments. **Find the biggest risk** runs three separate shocks against the same launch schedule before looking for another schedule that protects the reserve. Download the decision brief in English or Arabic. See the [competition walkthrough](docs/demo.md) and [cash assumptions](docs/finance.md).
 
@@ -91,7 +93,7 @@ python -m playwright install chromium
 npm run verify
 ```
 
-The browser runner prefers a local Chromium or Google Chrome, then Playwright’s Chromium. Set `CHROMIUM` to the executable path to override. Screenshots go to `/tmp/lo-shots` or `LO_SHOTS`. `npm run build` regenerates the embedded examples from both CSVs and builds the offline HTML. `npm run test:ui` covers the web flows, failure handling, layouts, standalone file and model cost sheet. `npm run test:a11y` runs axe-core. `npm run rehearse` drives the two paced presentations, about 8½ minutes plus browser startup. `python test/guide.py` regenerates the presenter PDF.
+The browser runner prefers a local Chromium or Google Chrome, then Playwright’s Chromium. Set `CHROMIUM` to the executable path to override. Screenshots go to `/tmp/lo-shots` or `LO_SHOTS`. `npm run build` bundles the Supabase browser client, regenerates the embedded examples from both CSVs and builds the offline HTML. `npm run test:ui` covers the web flows, failure handling, layouts, standalone file and model cost sheet. `npm run test:a11y` runs axe-core. `npm run rehearse` drives the two paced presentations, about 8½ minutes plus browser startup. `python test/guide.py` regenerates the presenter PDF.
 
 For additional engine checks install Playwright’s Firefox and WebKit with their platform dependencies, then use `npm run test:cross`. To run one engine, use `python test/cross.py firefox` or `python test/cross.py webkit`. The optional `FIREFOX` and `WEBKIT` settings select their respective Playwright-compatible executables.
 
@@ -107,7 +109,8 @@ The browser uses native modules and a data-driven SVG chart. The server serves a
 | Independent purchase and withheld history | `public/purchase.js`, `public/replay.js`, `public/observations.js` |
 | Statement validation and evidence review | `public/history.js`, `public/assumptions.js` |
 | Note contract and review | `public/intent.js`, `public/review.js` |
-| State, chart, stress cases, copy and localization | `public/app.js`, `chart.js`, `trust.js`, `secondary.js`, `ui.js`, `copy.js`, `style.css` |
+| State, chart, cloud profile sync, stress cases, copy and localization | `public/app.js`, `public/cloud.js`, `chart.js`, `trust.js`, `secondary.js`, `ui.js`, `copy.js`, `style.css` |
 | Server, optional private configuration and distribution | `server.js`, `api.js`, `private.js`, `offline.js` |
+| Supabase profile table and per-user access rules | `supabase/schema.sql` |
 
 The Inter and Noto Sans Arabic font license files are included under `public/fonts/`. The [Kuwait Towers illustration](public/towers.svg) and icons are local SVGs. All money, names, timing and example bank entries are fictional. No guarantee of affordability, partnership or real-world forecasting accuracy is implied.

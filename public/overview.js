@@ -254,6 +254,26 @@ export function workspace() {
     Object.assign(p.next[p.at], { live, op: 'goal' })
     commit(p)
   }
+  function savedGoals() {
+    return items
+      .filter((item) => item.kind === 'save')
+      .map((item) => ({ target: decimal(item.target), deadline: item.until }))
+  }
+  function restoreGoals(s, goals = []) {
+    items = []
+    history = []
+    let restored = 0
+    for (const goal of goals.slice(0, 20)) {
+      try {
+        const preview = previewGoal(s, fils(goal.target), goal.deadline)
+        if (!preview.goal?.feasible) continue
+        applyGoal(preview, false)
+        restored++
+      } catch {}
+    }
+    history = []
+    return { restored, skipped: goals.length - restored }
+  }
   function applyNote(p, live, op) {
     Object.assign(p.next[p.at], { live, op })
     commit(p)
@@ -570,6 +590,8 @@ export function workspace() {
     previewGoal,
     goalImpact,
     applyGoal,
+    savedGoals,
+    restoreGoals,
     description,
     audit,
     challenge,

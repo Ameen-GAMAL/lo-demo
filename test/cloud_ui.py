@@ -1,0 +1,114 @@
+"""Exercise Supabase auth and profile sync against a mocked project."""
+import json
+import os
+import time
+
+from browser import launch, server, sync_playwright
+
+os.environ["SUPABASE_URL"] = "https://example.supabase.co"
+os.environ["SUPABASE_PUBLISHABLE_KEY"] = "sb_publishable_test-key"
+
+proc, url = server()
+try:
+    with sync_playwright() as pw:
+        browser = launch(pw)
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.set_default_timeout(6000)
+        errors, writes, auth_emails = [], [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+
+        user = {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "aud": "authenticated",
+            "role": "authenticated",
+            "email": "cloud@example.com",
+            "app_metadata": {"provider": "email", "providers": ["email"]},
+            "user_metadata": {},
+            "created_at": "2026-12-17T00:00:00.000Z",
+        }
+        deadline = "2027-06-12"
+        goals = [{"target": "30", "deadline": deadline}]
+        row = {
+            "track": "personal",
+            "name": "Cloud example",
+            "profile_data": {
+                "track": "personal",
+                "name": "Cloud example",
+                "id": "salary",
+                "fields": {"reserve": "100", "bill": "300", "pay": "400"},
+                "goals": goals,
+            },
+            "goal_plans": goals,
+            "updated_at": "2026-12-17T00:00:00.000Z",
+        }
+
+        def mock_supabase(route):
+            request = route.request
+            path = request.url.split("example.supabase.co", 1)[-1]
+            if path.startswith("/auth/v1/user"):
+                route.fulfill(status=200, json=user)
+            elif path.startswith("/auth/v1/otp"):
+                auth_emails.append(json.loads(request.post_data)["email"])
+                route.fulfill(status=200, json={})
+            elif path.startswith("/rest/v1/lo_profiles") and request.method == "GET":
+                route.fulfill(status=200, json=[row], headers={"content-range": "0-0/1"})
+            elif path.startswith("/rest/v1/lo_profiles") and request.method == "POST":
+                writes.append(json.loads(request.post_data))
+                route.fulfill(status=201, body="")
+            else:
+                route.fulfill(status=204, body="")
+
+        page.route("https://example.supabase.co/**", mock_supabase)
+        session = {
+            "access_token": "fake-access-token",
+            "refresh_token": "fake-refresh-token",
+            "token_type": "bearer",
+            "expires_in": 3600,
+            "expires_at": int(time.time()) + 3600,
+            "user": user,
+        }
+        page.add_init_script(
+            "localStorage.setItem('sb-example-auth-token', "
+            + json.dumps(json.dumps(session))
+            + ")"
+        )
+        page.goto(url)
+        page.locator('[data-act="account"]').first.click()
+        page.wait_for_function(
+            "() => document.querySelector('#drawer')?.textContent.includes('cloud@example.com')"
+        )
+        page.locator('[data-act="cloudRestore"]').click()
+        page.wait_for_function(
+            "() => document.querySelector('#drawer')?.textContent.includes('Cloud profiles loaded')"
+        )
+        page.locator('dialog[open] [data-act="close"]').click()
+        assert page.locator(".loHome h1").inner_text() == "Cloud example"
+        assert "KD 30" in page.locator(".loGoals").inner_text()
+        page.locator('[data-act="account"]').first.click()
+        page.locator('[data-act="cloudUpload"]').click()
+        page.wait_for_function(
+            "() => document.querySelector('#drawer')?.textContent.includes('synced to your account')"
+        )
+        assert writes and writes[0][0]["track"] == "personal"
+        assert writes[0][0]["goal_plans"] == goals
+        assert writes[0][0]["profile_data"]["goals"] == goals
+
+        guest = browser.new_page(viewport={"width": 390, "height": 844})
+        guest.set_default_timeout(6000)
+        guest.on("pageerror", lambda error: errors.append(str(error)))
+        guest.route("https://example.supabase.co/**", mock_supabase)
+        guest.goto(url)
+        guest.locator('[data-act="account"]').first.click()
+        guest.locator("#cloudSignIn input[name=email]").fill("new@example.com")
+        guest.locator("#cloudSignIn button[type=submit]").click()
+        guest.wait_for_function(
+            "() => document.querySelector('#drawer')?.textContent.includes('Check your email')"
+        )
+        assert auth_emails == ["new@example.com"]
+        assert not errors, errors
+        assert guest.locator(".welcome").count() > 0
+        browser.close()
+    print("PASS email-link sign-in, cloud restore, profile and goal sync")
+finally:
+    proc.terminate()
+    proc.wait(timeout=5)

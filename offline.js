@@ -25,6 +25,7 @@ const js = (
 html = html
   .replace(/<link rel="icon"[^>]*>/, '<link rel="icon" href="' + uri('mark.svg', 'image/svg+xml') + '">')
   .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>')
+  .replace(/[ \t]*<script src="supabase-bundle\.js"><\/script>/, '')
   .replace(/[ \t]*<script[^>]*><\/script>/, '')
   .replace(
     '<head>',

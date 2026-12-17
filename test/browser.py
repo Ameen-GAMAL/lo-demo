@@ -481,7 +481,10 @@ def setup_journey(b, url):
     assert "KD 130" in u.text(".totals")
     p.reload()
     p.wait_for_selector(".welcome")
-    assert not any("/api/" in x and "/api/mode" not in x for x in u.requests)
+    assert not any(
+        "/api/" in x and not x.endswith(("/api/mode", "/api/supabase-config"))
+        for x in u.requests
+    )
     u.close()
     print("PASS blank start, history, edited forecasts, bilingual decisions, alternate date, manual setup and CSV", flush=True)
 
@@ -529,7 +532,10 @@ def company_question(b, url):
     submit()
     c("newQuestion")
     assert p.input_value("#companyQuestion") == ""
-    assert not any("/api/" in x and "/api/mode" not in x for x in u.requests)
+    assert not any(
+        "/api/" in x and not x.endswith(("/api/mode", "/api/supabase-config"))
+        for x in u.requests
+    )
     u.close()
     print("PASS company question, editable prompts, independent custom inputs and Arabic", flush=True)
 
@@ -591,7 +597,10 @@ def company_journey(b, url):
     assert "فرع" in u.text("h1")
     c("exitCompany", "generate")
     assert "230" in u.text(".balanceNow")
-    assert not any("/api/" in x and "/api/mode" not in x for x in u.requests)
+    assert not any(
+        "/api/" in x and not x.endswith(("/api/mode", "/api/supabase-config"))
+        for x in u.requests
+    )
     u.close()
     print("PASS company decisions, delay, three shocks, hiring edits, ledger and brief", flush=True)
 
@@ -635,7 +644,10 @@ def quick_demo(b, url):
     before = u.text(".planNotes")
     u.click("quickDemo", "pick-trip", "demoNext", "demoNext", "demoNext")
     assert u.text(".planNotes") == before
-    assert not any("/api/" in x and "/api/mode" not in x for x in u.requests)
+    assert not any(
+        "/api/" in x and not x.endswith(("/api/mode", "/api/supabase-config"))
+        for x in u.requests
+    )
     u.close()
     print("PASS three purchases, bilingual demo, mobile, plan handoff and replay", flush=True)
 

@@ -37,6 +37,10 @@ def run(b, url):
         p.click("#companyForm button[type=submit]")
 
     p.wait_for_selector(".welcome")
+    click("account")
+    assert "Cloud saving is not configured" in p.inner_text("#drawer")
+    click("close")
+    p.wait_for_selector(".welcome")
     assert "history · budget · purchase test" in p.inner_text('[data-act="generate"] .pathFlow')
     assert "starting cash · company decision · reserve result" in p.inner_text('[data-act="company"] .pathFlow')
     fits()

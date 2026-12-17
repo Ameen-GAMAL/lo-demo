@@ -108,6 +108,7 @@ function ask(state, s, configured) {
   <section class="quickText">
     <div class="quickEyebrow">${icon('tick')}${state.savedName ? esc(state.savedName) : t('Your twin is ready', 'توأمك جاهز')}</div>
     <h1>${t('What are you thinking of doing?', 'شنو القرار المالي اللي في بالك؟')}</h1>
+    ${state.goalWarning ? `<p role="status" class="amber">${state.goalWarning}</p>` : ''}
     <p>${t('Add an amount and a date, or choose an example to edit.', 'اكتب المبلغ والتاريخ أو اختر مثالًا وعدّله.')}</p>
     <form id="askTwin">
       <label class="sr" for="firstDecision">${t('Your financial decision', 'قرارك المالي')}</label>
@@ -160,7 +161,7 @@ export function setupPage(state, s, configured, profiles = {}, plan) {
     <header class="quickBar ${state.dashboard || state.saving ? 'noSteps' : ''}">
       <div class="quickLogo" dir="ltr">LŌ <i>|</i> <span lang="ar">لو</span></div>
       ${state.dashboard || state.saving ? '' : progress(step, state.business ? [t('Start', 'ابدأ'), t('Ask', 'اسأل'), t('Compare', 'قارن')] : [t('Start', 'ابدأ'), t('Review', 'راجع'), t('Decide', 'قرّر')])}
-      <div class="quickTools">${!state.working && !state.saving && !state.agent && ((b && !b.kind) || (!b && step === 2)) ? btn('exitCompany', t('Change twin', 'تغيير التوأم'), 'twin', 'link') : ''}${btn('lang', t('العربية', 'English'), 'globe', 'quickLang')}</div>
+      <div class="quickTools">${!state.working && !state.saving && !state.agent && ((b && !b.kind) || (!b && step === 2)) ? btn('exitCompany', t('Change twin', 'تغيير التوأم'), 'twin', 'link') : ''}${btn('account', t('Cloud account', 'الحساب السحابي'), 'shield', 'link')}${btn('lang', t('العربية', 'English'), 'globe', 'quickLang')}</div>
     </header>
     ${controls ? '<div class="loControls">' + controls + '</div>' : ''}
     ${state.dashboard ? profileHome(profiles) : state.saving ? profileForm(state, profiles) : state.working ? loading(state.working) : state.agent ? personalReview(state.agent, s, plan) : state.business ? companyPage(state.business, configured) : step === 0 ? welcome() : step === 1 ? setupFields(state.draft, state.editing) : ask(state, s, configured)}

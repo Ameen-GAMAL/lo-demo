@@ -1,4 +1,15 @@
-import { loadProfiles, persist, snapshot, restoreDraft } from './profiles.js'
+import { loadProfiles, normalizeProfiles, persist, snapshot, restoreDraft } from './profiles.js'
+import {
+  cloudPanel,
+  cloudState,
+  deleteCloudProfile,
+  initializeCloud,
+  readCloudProfiles,
+  sendSignInLink,
+  setCloudMessage,
+  signOutCloud,
+  writeCloudProfiles,
+} from './cloud.js'
 import {
   interpret,
   guidedDraft,
@@ -74,6 +85,7 @@ import { draft, suggestion, source, labels } from './copy.js'
 import { draw, plotted } from './chart.js'
 let profiles = loadProfiles()
 let currentName = ''
+let goalProfileTrack = null
 if (setup && profiles.active) {
   setup.dashboard = true
   language(profiles.ar)
@@ -114,7 +126,25 @@ function clearNote() {
   note = { raw: '', rev: revision }
   controller = new AbortController()
 }
+function persistProfiles(next) {
+  persist(next)
+  if (cloudState().user) writeCloudProfiles(next).catch(() => {})
+}
+function persistGoalsForActiveProfile() {
+  const track = goalProfileTrack
+  if (track !== profiles.active) return
+  if (!track || !profiles[track]) return
+  const next = { ...profiles, [track]: { ...profiles[track], goals: plan.savedGoals() } }
+  try {
+    persist(next)
+  } catch {
+    setCloudMessage('', t('Goal saved in this session but not on this device.', 'حُفظ الهدف في الجلسة فقط ولم يُحفظ على الجهاز.'))
+  }
+  profiles = next
+  if (cloudState().user) writeCloudProfiles(next).catch(() => {})
+}
 function start(id = 'mariam', data) {
+  goalProfileTrack = null
   currentName = ''
   plan = workspace()
   returnHome = false
@@ -196,6 +226,7 @@ function header() {
     ${btn('bank', t('LŌ for Banks', 'للبنوك') + '<small class="badge">' + t('Preview', 'تصوّر') + '</small>', 'bank')}
   </nav>
   <div class="railFoot">
+    ${btn('account', t('Cloud account', 'الحساب السحابي'), 'shield', 'secondaryNav')}
     ${home ? '' : btn('create', t('Create twin', 'إنشاء توأم'), 'plus', 'newTwin')}
     <div class="landmark" aria-hidden="true"></div>
   </div></div>
@@ -448,6 +479,7 @@ const panels = () => ({
   decision: [plan.title(), plan.form],
   phoneEdit: [t('Purchase assumptions', 'افتراضات الشراء'), () => phoneEditor(s)],
   bank: [t('LŌ for Banks', 'لو للبنوك'), () => bankPanel(bankStep)],
+  account: [t('Cloud account', 'الحساب السحابي'), cloudPanel],
   create: [t('Create a twin', 'إنشاء توأم'), createPanel],
   import: [t('Import a fictional statement', 'استيراد كشف افتراضي'), importPanel],
   upload: [
@@ -1065,6 +1097,7 @@ function setupChoice(id) {
   if (['profileHome', 'browse', 'switchSaved', 'forget'].includes(id)) {
     if (id === 'forget' || id === 'switchSaved') {
       const next = { ...profiles }
+      const removedTrack = next.active
       if (id === 'forget') {
         if (
           !confirm(
@@ -1077,12 +1110,14 @@ function setupChoice(id) {
       next.active = next.active === 'personal' ? 'company' : 'personal'
       if (!next[next.active]) next.active = null
       try {
-        persist(next)
+        persistProfiles(next)
         profiles = next
       } catch {
         $('#profileStatus').textContent = t('Storage unavailable', 'التخزين غير متاح')
         return
       }
+      if (id === 'forget' && cloudState().user)
+        deleteCloudProfile(removedTrack).catch(() => {})
     }
     setup.business?.controller?.abort()
     setup = { step: 0, drafts: {}, dashboard: id !== 'browse' && !!profiles.active }
@@ -1092,7 +1127,7 @@ function setupChoice(id) {
     const p = profiles[profiles.active],
       edit = id === 'editSaved',
       i = Number(id.slice(10))
-    setup = { step: 0, drafts: {}, savedName: p.name, editing: edit }
+    setup = { step: 0, drafts: {}, savedName: p.name, editing: edit, savedGoals: p.goals || [] }
     if (p.track === 'company') {
       const b = (setup.business = newCompany())
       b.profileName = p.name
@@ -1109,6 +1144,16 @@ function setupChoice(id) {
         return moveSetup()
       }
       createFromSetup()
+      if (id === 'resume' && p.track === 'personal') {
+        goalProfileTrack = 'personal'
+        const result = plan.restoreGoals(s, p.goals || [])
+        if (result.skipped)
+          setup.goalWarning = t(
+            'Some saved goals no longer fit the current forecast, so they were not added. Review or adjust them before continuing.',
+            'بعض أهداف الادخار المحفوظة لم تعد تناسب التوقعات، لذلك لم تتم إضافتها. راجعها أو عدّلها قبل المتابعة.'
+          )
+        moveSetup()
+      }
       if (id !== 'resume') return setupChoice('suggest-' + i)
       $('#firstDecision').focus()
     }
@@ -1147,6 +1192,7 @@ function setupChoice(id) {
   }
   if (id === 'agentGoalApply') {
     plan.applyGoal(setup.agent.goalPreview, false)
+    persistGoalsForActiveProfile()
     revision++
     setup = null
     clearNote()
@@ -1186,7 +1232,7 @@ function setupChoice(id) {
     language(!ar)
     if (profiles.active)
       try {
-        persist(profiles)
+        persistProfiles(profiles)
       } catch {}
     render()
     return
@@ -1249,8 +1295,14 @@ function setupChoice(id) {
   moveSetup()
 }
 
-root.addEventListener('submit', (e) => {
+root.addEventListener('submit', async (e) => {
   e.preventDefault()
+  if (e.target.id === 'cloudSignIn') {
+    try {
+      await sendSignInLink(e.target.elements.email.value)
+    } catch {}
+    return
+  }
   if (e.target.id === 'saveProfile') {
     const name = e.target.elements.nickname.value.trim()
     if (!name || sensitive(name)) {
@@ -1260,10 +1312,10 @@ root.addEventListener('submit', (e) => {
       )
       return
     }
-    const p = snapshot(setup, name)
+    const p = snapshot(setup, name, setup.savedGoals ?? plan.savedGoals())
     const next = { ...profiles, [p.track]: p, active: p.track }
     try {
-      persist(next)
+      persistProfiles(next)
     } catch {
       $('#saveError').textContent = t('Enable browser storage to save.', 'فعّل التخزين في المتصفح للحفظ.')
       return
@@ -1314,6 +1366,64 @@ root.addEventListener('input', (e) => {
   if (e.target.id === 'firstDecision') setup.text = e.target.value
 })
 async function act(id) {
+  if (id === 'account') {
+    modal = 'account'
+    render()
+    return
+  }
+  if (id === 'cloudUpload') {
+    try {
+      await writeCloudProfiles(profiles)
+    } catch {}
+    return
+  }
+  if (id === 'cloudRestore') {
+    try {
+      const rows = await readCloudProfiles()
+      if (!rows.length) {
+        setCloudMessage(t('No cloud profiles were found.', 'لم يتم العثور على ملفات سحابية.'))
+        return
+      }
+      const nextRaw = { ...profiles }
+      for (const row of rows) {
+        if (
+          profiles[row.track] &&
+          !confirm(
+            t(
+              `Replace this device's ${row.track} profile with the cloud copy?`,
+              `استبدال ملف ${row.track === 'personal' ? 'الشخصي' : 'الشركة'} على هذا الجهاز بالنسخة السحابية؟`
+            )
+          )
+        )
+          continue
+        nextRaw[row.track] = {
+          ...row.profile_data,
+          track: row.track,
+          name: row.name,
+          goals: row.goal_plans,
+        }
+      }
+      const next = normalizeProfiles(nextRaw)
+      if (!next.personal && !next.company) {
+        setCloudMessage(t('The cloud profiles could not be validated.', 'تعذر التحقق من الملفات السحابية.'))
+        return
+      }
+      persist(next)
+      profiles = next
+      goalProfileTrack = null
+      home = true
+      setup = { step: 0, drafts: {}, dashboard: true }
+      setCloudMessage(t('Cloud profiles loaded on this device.', 'تم تحميل الملفات السحابية على هذا الجهاز.'))
+      render()
+    } catch {}
+    return
+  }
+  if (id === 'cloudSignOut') {
+    try {
+      await signOutCloud()
+    } catch {}
+    return
+  }
   if (id === 'leaveSpace') {
     demo = null
     home = true
@@ -1368,6 +1478,7 @@ async function act(id) {
         return
       }
       revision++
+      if (!id.startsWith('window-')) persistGoalsForActiveProfile()
       clearNote()
       modal = ''
       render()
@@ -1515,6 +1626,7 @@ async function act(id) {
   if (id === 'goalApply' && note.goalPlan) {
     try {
       plan.applyGoal(note.goalPlan, note.live)
+      persistGoalsForActiveProfile()
       revision++
       modal = ''
       clearNote()
@@ -1602,7 +1714,14 @@ async function act(id) {
     if (info.getBoundingClientRect().top < 0) info.scrollIntoView({ block: 'start' })
   }
 }
-box.addEventListener('submit', (e) => e.preventDefault())
+box.addEventListener('submit', async (e) => {
+  e.preventDefault()
+  if (e.target.id === 'cloudSignIn') {
+    try {
+      await sendSignInLink(e.target.elements.email.value)
+    } catch {}
+  }
+})
 box.addEventListener('input', (e) => {
   if (e.target.closest('#terms')) hints($('#terms'))
 })
@@ -1673,3 +1792,4 @@ if (location.protocol !== 'file:' && !document.querySelector('meta[name=mariam]'
       }
     })
     .catch(() => {})
+if (location.protocol !== 'file:') initializeCloud(() => render()).catch(() => {})

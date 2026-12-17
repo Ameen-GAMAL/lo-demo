@@ -167,6 +167,8 @@ if (command === 'start') {
   const config = {
     OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
     LO_PUBLIC_AGENT: process.env.LO_PUBLIC_AGENT,
+    SUPABASE_URL: process.env.SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY: process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY,
     get OPENROUTER_BACKUP_API_KEY() {
       return localKey('OPENROUTER_BACKUP_API_KEY')
     },

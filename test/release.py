@@ -9,17 +9,18 @@ import os
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT.parent / "LO-MVP.zip"
 FILES = """
-.env.example .gitignore .prettierignore .prettierrc.json README.md api.js offline.js vercel.json
+.env.example .gitignore .prettierignore .prettierrc.json README.md api.js offline.js build-supabase.js supabase-vendor-entry.js vercel.json
 package-lock.json package.json private.js samples.js server.js preview.js LO-Preview.cmd dist/LO-offline.html
 key-check.js LO-Solar.cmd
 freeRoutes.js agentApi.js public/decisionAgent.js LO-Agent.cmd test/agent.test.js test/agent_ui.py
 api/[...path].js test/vercel.test.js
+supabase/schema.sql
 docs/Presenter.pdf docs/demo.md docs/finance.md docs/model-costs.html docs/models.md
 docs/presenter.html docs/spec.md docs/tests.md docs/evidence/opening.png docs/evidence/arabic.png
 docs/evidence/stress.png docs/evidence/june.png
 public/app.js public/assumptions.js public/chart.js public/copy.js public/core.js
 public/planning.js public/overview.js public/setup.js public/quick.js public/scene.js test/planning.test.js
-public/profiles.js public/twinSetup.js test/profiles.py
+public/profiles.js public/cloud.js public/supabase-bundle.js public/twinSetup.js test/profiles.py
 public/company.js public/companyView.js public/companyQuestion.js test/company.test.js
 public/examples.js public/history.js public/index.html public/intent.js public/towers.svg
 public/mark.svg public/observations.js public/purchase.js public/replay.js public/review.js
@@ -27,7 +28,7 @@ public/secondary.js public/style.css public/trust.js public/ui.js
 public/fonts/inter-LICENSE.txt public/fonts/inter-latin-wght-normal.woff2
 public/fonts/noto-sans-arabic-LICENSE.txt public/fonts/noto-sans-arabic-arabic-wght-normal.woff2
 public/samples/faisal.csv public/samples/mariam.csv
-test/accessibility.py test/api.test.js test/browser.py test/costs.py test/cross.py test/failures.py
+test/accessibility.py test/api.test.js test/browser.py test/cloud.test.js test/cloud_ui.py test/costs.py test/cross.py test/failures.py
 test/finance.test.js test/guide.py test/history.test.js test/holdout.json test/intent.test.js
 test/layout.py test/live.js test/offline.py test/oracle.test.js test/private.test.js test/rehearse.py
 test/release.py test/requirements.txt test/second.test.js

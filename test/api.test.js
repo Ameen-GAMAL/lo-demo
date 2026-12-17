@@ -38,6 +38,32 @@ async function fixture(t, answer, timeout = 100, limit = 8, directAgent = false,
     )
   return { url, call, log }
 }
+test('Supabase config exposes only a validated public client key', async (t) => {
+  const { url } = await fixture(t, async () => {}, 100, 8, false, {
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test-key',
+  })
+  assert.deepEqual(await (await fetch(url + '/api/supabase-config')).json(), {
+    configured: true,
+    url: 'https://example.supabase.co',
+    publishableKey: 'sb_publishable_test-key',
+  })
+
+  const serviceJwt = [
+    'header',
+    Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url'),
+    'signature',
+  ].join('.')
+  const unsafe = await fixture(t, async () => {}, 100, 8, false, {
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_ANON_KEY: serviceJwt,
+  })
+  assert.deepEqual(await (await fetch(unsafe.url + '/api/supabase-config')).json(), {
+    configured: false,
+    url: 'https://example.supabase.co',
+    publishableKey: '',
+  })
+})
 test('direct agent stays available after eight requests', async (t) => {
   const { call } = await fixture(t, async () => localRead(sample.note), 100, 8, true)
   for (let i = 0; i < 9; i++) assert.equal((await call('read', sample)).status, 200)
