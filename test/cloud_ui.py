@@ -14,7 +14,7 @@ try:
         browser = launch(pw)
         page = browser.new_page(viewport={"width": 390, "height": 844})
         page.set_default_timeout(6000)
-        errors, writes, auth_emails = [], [], []
+        errors, writes, auth_emails, deletes = [], [], [], []
         page.on("pageerror", lambda error: errors.append(str(error)))
 
         user = {
@@ -28,6 +28,7 @@ try:
         }
         deadline = "2027-06-12"
         goals = [{"target": "30", "deadline": deadline}]
+        cloud_rows = []
         row = {
             "track": "personal",
             "name": "Cloud example",
@@ -41,6 +42,7 @@ try:
             "goal_plans": goals,
             "updated_at": "2026-12-17T00:00:00.000Z",
         }
+        cloud_rows.append(row)
 
         def mock_supabase(route):
             request = route.request
@@ -57,6 +59,10 @@ try:
             elif path.startswith("/rest/v1/lo_profiles") and request.method == "POST":
                 writes.append(json.loads(request.post_data))
                 route.fulfill(status=201, body="")
+            elif path.startswith("/rest/v1/lo_profiles") and request.method == "DELETE":
+                deletes.append(request.url)
+                cloud_rows[:] = [item for item in cloud_rows if item["track"] != "personal"]
+                route.fulfill(status=204, body="")
             else:
                 route.fulfill(status=204, body="")
 
@@ -94,6 +100,36 @@ try:
         assert writes and writes[0][0]["track"] == "personal"
         assert writes[0][0]["goal_plans"] == goals
         assert writes[0][0]["profile_data"]["goals"] == goals
+        page.locator('dialog[open] [data-act="close"]').click()
+        page.on("dialog", lambda dialog: dialog.accept())
+        page.locator('.loHome [data-act="forget"]').click()
+        page.wait_for_selector(".welcome")
+        assert not deletes, "Removing the browser profile must not delete its cloud copy"
+        page.locator('[data-act="account"]').first.click()
+        page.locator('dialog[open] [data-act="cloudManage"]').click()
+        page.wait_for_function(
+            "() => document.querySelector('#drawer')?.textContent.includes('Cloud example')"
+        )
+        page.evaluate(
+            """() => {
+              window.__savedStorageSetItem = Storage.prototype.setItem;
+              Storage.prototype.setItem = function(key, value) {
+                if (key === 'lo.profiles.v1') throw new DOMException('blocked', 'QuotaExceededError');
+                return window.__savedStorageSetItem.call(this, key, value);
+              };
+            }"""
+        )
+        page.locator('dialog[open] [data-act="cloudRestore"]').click()
+        page.wait_for_function(
+            "() => document.querySelector('#drawer')?.textContent.includes('Could not save the cloud profiles')"
+        )
+        assert not deletes, "A failed restore must leave the cloud copy untouched"
+        page.locator('dialog[open] [data-act="cloudDelete-personal"]').click()
+        page.wait_for_function(
+            "() => document.querySelector('#drawer')?.textContent.includes('Cloud copy deleted')"
+        )
+        assert len(deletes) == 1
+        assert cloud_rows == []
 
         guest = browser.new_page(viewport={"width": 390, "height": 844})
         guest.set_default_timeout(6000)

@@ -123,7 +123,7 @@ export async function deleteCloudProfile(track) {
   if (error) fail(error)
 }
 
-export function cloudPanel() {
+export function cloudPanel(cloudProfiles = null) {
   if (!state.configured)
     return `<section class="cloudPanel"><p>${icon('shield')}${t('Cloud sign-in is not enabled for this site. You can still use guest mode; your local data is unchanged.', 'تسجيل الدخول السحابي غير مفعّل لهذا الموقع. يمكنك استخدام وضع الضيف، ولن تتغير بياناتك المحلية.')}</p></section>`
   if (!state.user)
@@ -136,6 +136,25 @@ export function cloudPanel() {
     <p>${icon('check')}${t('Signed in as', 'تم تسجيل الدخول باسم')} <bdi>${esc(state.user.email || '')}</bdi></p>
     <p>${t('Your profiles and saved goal schedules are protected by Supabase Row Level Security.', 'ملفاتك وخطط أهدافك محمية بسياسات أمان Supabase.')}</p>
     <div class="setupActions">${btn('cloudUpload', t('Sync this device to cloud', 'زامن هذا الجهاز مع السحابة'), 'file', 'primary')}${btn('cloudRestore', t('Load cloud profiles', 'حمّل الملفات السحابية'), 'download', 'border')}</div>
+    <section class="cloudProfileList" aria-label="${t('Cloud profile copies', 'نسخ الملفات السحابية')}">
+      <div class="spread"><h3>${t('Cloud profile copies', 'نسخ الملفات السحابية')}</h3>${btn('cloudManage', t('Refresh', 'تحديث'), 'refresh', 'link')}</div>
+      ${
+        cloudProfiles === null
+          ? `<p>${t('Load the list to manage cloud copies. Removing a profile from this browser does not delete its cloud copy.', 'حمّل القائمة لإدارة النسخ السحابية. حذف ملف من هذا المتصفح لا يحذف نسخته السحابية.')}</p>`
+          : cloudProfiles.length
+            ? cloudProfiles
+                .filter((row) => ['personal', 'company'].includes(row.track))
+                .map(
+                  (row) => `<div class="cloudProfileRow">
+                    <div><strong>${esc(row.name || t('Saved profile', 'ملف محفوظ'))}</strong><small>${row.track === 'company' ? t('Company profile', 'ملف الشركة') : t('Personal profile', 'الملف الشخصي')}</small></div>
+                    ${btn('cloudDelete-' + row.track, t('Delete cloud copy', 'حذف النسخة السحابية'), 'close', 'border')}
+                  </div>`
+                )
+                .join('') ||
+              `<p>${t('No cloud profiles were found.', 'لم يتم العثور على ملفات سحابية.')}</p>`
+            : `<p>${t('No cloud profiles were found.', 'لم يتم العثور على ملفات سحابية.')}</p>`
+      }
+    </section>
     <div id="cloudError" role="alert" class="amber">${esc(state.error)}</div>
     <p role="status" class="mint">${esc(state.message)}</p>
     ${btn('cloudSignOut', t('Sign out', 'تسجيل الخروج'), 'close', 'link')}

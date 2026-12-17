@@ -124,6 +124,8 @@ let authReturnPending =
 let configured = false,
   note,
   controller
+let cloudProfiles = null,
+  cloudProfilesUser = null
 function clearNote() {
   controller?.abort()
   note = { raw: '', rev: revision }
@@ -482,7 +484,7 @@ const panels = () => ({
   decision: [plan.title(), plan.form],
   phoneEdit: [t('Purchase assumptions', 'افتراضات الشراء'), () => phoneEditor(s)],
   bank: [t('LŌ for Banks', 'لو للبنوك'), () => bankPanel(bankStep)],
-  account: [t('Cloud account', 'الحساب السحابي'), cloudPanel],
+  account: [t('Cloud account', 'الحساب السحابي'), () => cloudPanel(cloudProfiles)],
   create: [t('Create a twin', 'إنشاء توأم'), createPanel],
   import: [t('Import a fictional statement', 'استيراد كشف افتراضي'), importPanel],
   upload: [
@@ -1100,7 +1102,6 @@ function setupChoice(id) {
   if (['profileHome', 'browse', 'switchSaved', 'forget'].includes(id)) {
     if (id === 'forget' || id === 'switchSaved') {
       const next = { ...profiles }
-      const removedTrack = next.active
       if (id === 'forget') {
         if (
           !confirm(
@@ -1119,8 +1120,6 @@ function setupChoice(id) {
         $('#profileStatus').textContent = t('Storage unavailable', 'التخزين غير متاح')
         return
       }
-      if (id === 'forget' && cloudState().user)
-        deleteCloudProfile(removedTrack).catch(() => {})
     }
     setup.business?.controller?.abort()
     setup = { step: 0, drafts: {}, dashboard: id !== 'browse' && !!profiles.active }
@@ -1374,6 +1373,42 @@ async function act(id) {
     render()
     return
   }
+  if (id === 'cloudManage') {
+    const owner = cloudState().user?.id
+    try {
+      const rows = await readCloudProfiles()
+      if (cloudState().user?.id !== owner) return
+      cloudProfiles = rows
+      cloudProfilesUser = owner
+    } catch {}
+    render()
+    return
+  }
+  if (id.startsWith('cloudDelete-')) {
+    const track = id.slice('cloudDelete-'.length)
+    const row = cloudProfiles?.find((profile) => profile.track === track)
+    if (!row || !['personal', 'company'].includes(track)) return
+    if (
+      !confirm(
+        t(
+          `Delete the cloud copy of “${row.name}” from your account and other devices? The copy saved on this device will remain. This cannot be undone.`,
+          `حذف النسخة السحابية من حسابك وأجهزتك الأخرى؟ ستبقى النسخة المحفوظة على هذا الجهاز. لا يمكن التراجع عن ذلك.`
+        )
+      )
+    )
+      return
+    try {
+      await deleteCloudProfile(track)
+      cloudProfiles = cloudProfiles.filter((profile) => profile.track !== track)
+      setCloudMessage(
+        t(
+          'Cloud copy deleted. The profile saved on this device remains.',
+          'حُذفت النسخة السحابية. بقي الملف المحفوظ على هذا الجهاز.'
+        )
+      )
+    } catch {}
+    return
+  }
   if (id === 'cloudUpload') {
     try {
       await writeCloudProfiles(profiles)
@@ -1383,6 +1418,8 @@ async function act(id) {
   if (id === 'cloudRestore') {
     try {
       const rows = await readCloudProfiles()
+      cloudProfiles = rows
+      cloudProfilesUser = cloudState().user?.id || null
       if (!rows.length) {
         setCloudMessage(t('No cloud profiles were found.', 'لم يتم العثور على ملفات سحابية.'))
         return
@@ -1411,7 +1448,18 @@ async function act(id) {
         setCloudMessage(t('The cloud profiles could not be validated.', 'تعذر التحقق من الملفات السحابية.'))
         return
       }
-      persist(next)
+      try {
+        persist(next)
+      } catch {
+        setCloudMessage(
+          '',
+          t(
+            'Could not save the cloud profiles on this device. Your cloud copies are unchanged.',
+            'تعذر حفظ الملفات السحابية على هذا الجهاز. لم تتغير النسخ السحابية.'
+          )
+        )
+        return
+      }
       profiles = next
       goalProfileTrack = null
       home = true
@@ -1798,6 +1846,11 @@ if (location.protocol !== 'file:' && !document.querySelector('meta[name=mariam]'
 if (location.protocol !== 'file:')
   initializeCloud(() => {
     const cloud = cloudState()
+    const userId = cloud.user?.id || null
+    if (cloudProfilesUser !== userId) {
+      cloudProfiles = null
+      cloudProfilesUser = userId
+    }
     if (authReturnPending && cloud.ready && cloud.user) {
       authReturnPending = false
       modal = 'account'
