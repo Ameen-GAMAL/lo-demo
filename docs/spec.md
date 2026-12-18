@@ -86,7 +86,7 @@ Use a single responsive application. Keep the main decision visible during most 
 | Reality Check | Buttons for zero, one and two late friends, plus an optional books expense. | Recompute the comparison immediately. Show what fails and what has to change. |
 | Backtest | Separate fictional profile. Mark June as hidden, display the forecast, then reveal June and highlight the 18th. | Explain the missed reserve breach with actual and projected daily curves. |
 | Draft | One private draft in the selected language with amounts, dates and conditional repayment. | The user can review and explicitly copy it. Nothing is sent. Show selectable text if copying fails. |
-| LŌ for Banks | Visible navigation link to the same interactive preview as onboarding. | Step through simulated choice, permission scope, sample update and disconnect. Return to the current twin unchanged. |
+| LŌ for Banks | Visible navigation link to the same interactive preview as onboarding. | Select a fictional personal or small-business account, review simulated read-only permissions, inspect its 30-day cash-flow forecast, compare a delayed-income/extra-expense scenario, then reset without changing the current twin. |
 
 ### Interaction details
 
@@ -392,7 +392,7 @@ Keep endpoint names adaptable. Select an OpenRouter model and endpoint that supp
 **This feature must be visible on the website from the start.** It is an interactive concept only. Make the limitation visible before the first click.
 
 - Add “Connect your bank · Future preview” beside the two available onboarding paths and “LŌ for Banks” to navigation.
-- Walk through an illustrative account, a proposed read-only permission summary, a simulated transaction refresh and a disconnect option. Use invented bank-neutral labels and fictional entries. Restore the active demo unchanged on exit.
+- Walk through fictional personal and small-business accounts, a simulated read-only permission step, a local sample import, a 30-day cash-flow forecast with reserve warnings, and a comparison scenario for delayed income plus a planned expense. Reset and return to the active demo unchanged.
 - Include “No bank is connected. This preview uses fictional data.” Do not request passwords, account numbers or one-time codes. Avoid real bank branding, unsupported partner claims and promises of availability.
 - Describe possible future services for banks, including optional financial planning, cash-flow warnings and a bank-branded experience. Institutional licensing is an unvalidated hypothesis.
 

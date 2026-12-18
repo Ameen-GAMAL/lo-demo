@@ -71,11 +71,15 @@ def perform(b, url, extended):
     assert "KD 24" in u.text(".results")
     cue(157, "Arabic")
     c("lang")
-    cue(165, "Future preview")
-    c("bank", "bankNext")
-    cue(173, "Sample refresh")
-    c("bankNext", "bankNext")
-    cue(181, "Disconnect")
+    cue(165, "Fictional bank sandbox")
+    c("bank", "bankAccount-everyday", "bankConsent", "bankImport")
+    p.wait_for_selector('[data-act="bankScenario"]')
+    cue(173, "30-day cash-flow insights and reserve warning")
+    assert p.locator(".reserve-explainer.reserve-warning").count() == 1
+    c("bankScenario")
+    cue(181, "Compare delayed income and a planned expense")
+    assert p.locator(".bank-scenario-controls").count() == 1
+    cue(187, "Reset the local simulation")
     c("disconnect", "close", "twin")
     if extended:
         cue(190, "Switch and load sample")

@@ -413,15 +413,50 @@ def secondary(b, url):
     u.shot("replay")
     c("next", "prev", "hideJune", "twin")
     u.values(-50, 30)
-    for path in [("bank",), ("create", "bank")]:
-        c(*path)
-        assert "No bank is connected" in u.text("dialog")
-        c("bankNext")
-        assert "read-only" in u.text("dialog")
-        c("bankNext", "bankNext")
-        assert "227.5" in u.text("dialog")
-        assert not p.locator("dialog input").count()
-        c("disconnect", "close")
+    today_bank_date = p.evaluate("""() => {
+        const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Kuwait', year: 'numeric', month: '2-digit', day: '2-digit'
+        }).formatToParts(new Date()).map(({type, value}) => [type, value]));
+        return new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric'
+        }).format(new Date(`${parts.year}-${parts.month}-${parts.day}T00:00:00Z`));
+    }""")
+    for entry, account, account_name, baseline_close in [
+        ("bank", "bankAccount-everyday", "Everyday account", "KD 723.5"),
+        ("create", "bankAccount-small-business", "Small business account", "KD 1425"),
+    ]:
+        if entry == "create":
+            c("create", "bank")
+        else:
+            c("bank")
+        assert "No bank connected" in u.text("dialog")
+        assert "No money can move" in u.text("dialog")
+        assert p.locator(".bank-steps [aria-current=step]").count() == 1
+        c(account)
+        assert "read-only" in u.text("dialog").lower()
+        assert "does not request or grant access" in u.text("dialog")
+        c("bankConsent")
+        assert "Ready to simulate an import" in u.text("dialog")
+        c("bankImport")
+        p.get_by_role("button", name="Test a scenario").wait_for()
+        assert account_name in u.text(".bank-workspace-heading")
+        assert today_bank_date in u.text(".bank-workspace-heading")
+        assert baseline_close in u.text(".bank-kpis")
+        assert "Fictional scheduled cash flows" in u.text(".bank-table")
+        assert p.locator(".bank-chart").count() == 1
+        assert "reserve" in u.text(".reserve-explainer").lower()
+        c("bankScenario")
+        assert p.locator("#bankDelay").input_value() == "7"
+        assert p.locator("#bankExpense").input_value() == "150"
+        p.locator("#bankExpense").fill("220")
+        p.locator("#bankExpense").dispatch_event("change")
+        assert "Scenario low" in u.text(".comparison")
+        assert "220" in u.text(".scenario-summary")
+        assert "Scenario falls below reserve" in u.text(".reserve-explainer")
+        c("disconnect")
+        assert "Choose a sample account" in u.text(".bank-intro")
+        assert p.locator(".bank-account-card").count() == 2
+        c("close")
         u.values(-50, 30)
     u.close()
     print("PASS independent phone, backtest, bank preview from both links", flush=True)

@@ -57,7 +57,7 @@ The example runs locally in English and Arabic. Open `/#tour` for a fresh guided
 | 0:55–1:30 | **Test a change** → first example → **Review the assumption** or **Read with AI**. Show the verbatim Kuwaiti phrase below. Confirm one Saturday payer, four Wednesday payers and no received payment. Apply once. Four need to add KD 20 each. |
 | 1:30–2:05 | Change **Late friends** to 2. Even at the cap, KD −20 is KD 50 below reserve. **Compare paths** shows a proposal that requires one person to switch. **Review the draft** asks four for KD 50 each and the remaining friend for KD 30 on Saturday. Only a full refund triggers KD 20 repayments. |
 | 2:05–2:45 | **Backtest** → note the hidden June forecast → **Reveal June**. Both close at KD 200. The actual 18 June balance was KD 20 against a KD 30 reserve. The allowance was four days late. This is one simulated month. |
-| 2:45–3:10 | Switch to Arabic, open **للبنوك** and show sample account, proposed read-only scope, simulated refresh and disconnect. No bank is connected. |
+| 2:45–3:10 | Switch to Arabic, open **للبنوك**, choose a fictional account, review read-only scope, import the local sample, and show the 30-day reserve warning. No bank is connected. |
 | 3:10–3:30 | Return to the booking via **العودة لتوأمي**. The delayed schedule is preserved. End on the conditional request and the two futures. |
 
 > أنا بحوّل حصتي السبت مو الأربعاء، والباجي بيحوّلون الأربعاء.

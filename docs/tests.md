@@ -80,9 +80,9 @@ The optional [private test driver](../test/live.js) uses an explicitly supplied 
 | Notes | Exact Kuwaiti quotation, explicit Apply, cancellation, manual editing, bilingual examples, a monthly change and expense deduplication |
 | Files and assumptions | Local CSV bytes, invalid file preserving the current twin, corrections, omitted income, Arabic digits, delayed income, month-end approval and one-off removal |
 | Draft | Conditional amounts for both languages, no personal balances or course fees, explicit copy and selected-text fallback on denied clipboard |
-| Secondary paths | Separate phone case, reversible backtest reveal, language-preserving reset, both bank-preview links, sample update from KD 230 to KD 227.5, disconnect and unchanged twin |
+| Secondary paths | Separate phone case, reversible backtest reveal, language-preserving reset, both bank-preview links, fictional personal and business accounts, permission/import steps, 30-day forecasts, scenario comparison, reset and unchanged twin |
 | Failure handling | Injected bad quotation, malformed JSON, timeout, network loss, old revision, disallowed action, cancellation while pending, profile switch and local retry |
-| Accessibility | Keyboard and focus checks, text and ledger equivalents, RTL, reduced motion and automated axe-core 4.14.1 scans across 13 states with zero reported violations |
+| Accessibility | Keyboard and focus checks, text and ledger equivalents, RTL, reduced motion and automated axe-core 4.14.1 scans across 19 sampled states with zero reported violations |
 
 The accessibility checks are a sample. They do not certify compliance. Physical mobile devices, assistive technology sessions and peer comprehension tests were unavailable.
 

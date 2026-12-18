@@ -116,6 +116,10 @@ const predicted = forecast()
 let actual = null,
   june = 17,
   bankStep = 0,
+  bankAccountId = null,
+  bankLoading = false,
+  bankScenario = { delay: 7, expense: '150', day: 10 },
+  bankError = '',
   stored = null
 const phone = () => view === 'purchase'
 let issue = '',
@@ -543,7 +547,7 @@ const panels = () => ({
   challenge: [t('Reality check', 'اختبار الواقع'), () => plan.challenge(s)],
   decision: [plan.title(), plan.form],
   phoneEdit: [t('Purchase assumptions', 'افتراضات الشراء'), () => phoneEditor(s)],
-  bank: [t('LŌ for Banks', 'لو للبنوك'), () => bankPanel(bankStep)],
+  bank: [t('LŌ for Banks', 'لو للبنوك'), () => bankPanel({ step: bankStep, accountId: bankAccountId, loading: bankLoading, scenario: bankScenario, error: bankError })],
   account: [t('Cloud account', 'الحساب السحابي'), () => cloudPanel(cloudProfiles)],
   create: [t('Create a twin', 'إنشاء توأم'), createPanel],
   import: [t('Import a fictional statement', 'استيراد كشف افتراضي'), importPanel],
@@ -1630,9 +1634,68 @@ async function act(id) {
     }
     return
   }
-  if (id === 'bank') bankStep = 0
-  if (id === 'bankNext' || id === 'disconnect') {
-    bankStep = id === 'disconnect' ? 4 : bankStep + 1
+  if (id === 'bank') {
+    bankStep = 0
+    bankAccountId = null
+    bankLoading = false
+    bankError = ''
+    bankScenario = { delay: 7, expense: '150', day: 10 }
+  }
+  if (id.startsWith('bankAccount-')) {
+    bankAccountId = id.slice('bankAccount-'.length)
+    bankStep = 1
+    bankError = ''
+    render()
+    return
+  }
+  if (id === 'bankBack') {
+    bankStep = bankStep === 1 ? 0 : 1
+    bankLoading = false
+    bankError = ''
+    render()
+    return
+  }
+  if (id === 'bankConsent') {
+    bankStep = 2
+    bankLoading = false
+    render()
+    return
+  }
+  if (id === 'bankImport') {
+    if (bankLoading || !bankAccountId) return
+    bankLoading = true
+    bankError = ''
+    render()
+    window.setTimeout(() => {
+      if (modal !== 'bank' || !bankLoading) return
+      try {
+        bankLoading = false
+        bankStep = 3
+        render()
+      } catch {
+        bankLoading = false
+        bankError = t('The fictional sample could not be loaded. Try again.', 'تعذر تحميل العينة الافتراضية. حاول مرة أخرى.')
+        render()
+      }
+    }, 420)
+    return
+  }
+  if (id === 'bankScenario') {
+    bankStep = 4
+    render()
+    return
+  }
+  if (id === 'bankInsights') {
+    bankStep = 3
+    render()
+    return
+  }
+  if (id === 'disconnect') {
+    bankStep = 0
+    bankAccountId = null
+    bankLoading = false
+    bankError = ''
+    bankScenario = { delay: 7, expense: '150', day: 10 }
     render()
     return
   }
@@ -1854,6 +1917,15 @@ box.addEventListener('input', (e) => {
   if (e.target.closest('#terms')) hints($('#terms'))
 })
 box.addEventListener('change', async (e) => {
+  if (['bankDelay', 'bankExpense', 'bankExpenseDay'].includes(e.target.id)) {
+    const delay = Number($('#bankDelay')?.value ?? bankScenario.delay)
+    const expense = $('#bankExpense')?.value ?? bankScenario.expense
+    const dayValue = Number($('#bankExpenseDay')?.value ?? bankScenario.day)
+    bankScenario = { delay, expense, day: dayValue }
+    render()
+    box.querySelector('#' + e.target.id)?.focus({ preventScroll: true })
+    return
+  }
   if (e.target.id === 'inspectPlan') {
     plan.selectDate(e.target.value)
     render()
