@@ -155,6 +155,103 @@ def guided_goal(b,url,lang):
     p.close()
     print('PASS guided goal',lang,flush=True)
 
+def chat_handoff(b,url):
+    u=UI(b,url,open_page=False)
+    p=u.p
+    p.set_default_timeout(5500)
+    calls=[]
+    p.route('**/api/mode',lambda r:r.fulfill(json={'configured':True}))
+    def chat_route(r):
+        body=r.request.post_data_json
+        calls.append(body)
+        assert body['track']=='personal'
+        assert body['context']['reserveProtected'] is True
+        assert 'ledger' not in body['context']
+        r.fulfill(json={
+            'revision':body['revision'],
+            'reply':'We can compare a purchase with your current plan. What amount and date should we test?',
+            'suggestions':['I want to buy a car']
+        })
+    p.route('**/api/agent-chat',chat_route)
+    p.goto(url)
+    u.click('manualSetup')
+    p.fill('[name=balance]','230')
+    p.fill('[name=reserve]','0')
+    p.click('#buildTwin button[type=submit]')
+    p.wait_for_selector('#askTwin')
+    u.click('goOverview')
+    p.wait_for_selector('.planNotes')
+    u.click('chat')
+    p.wait_for_selector('#loChatForm')
+    p.evaluate((ROOT / 'node_modules/axe-core/axe.min.js').read_text())
+    violations = p.evaluate('''async()=> (await axe.run()).violations.map(v=>[v.id,v.nodes.map(n=>n.target)])''')
+    assert not violations, violations
+    assert 'CSV files and bank accounts are not sent' in u.text('.chatPrivacy')
+    p.fill('#chatInput','How can I protect my reserve?')
+    p.click('#loChatForm [type=submit]')
+    p.wait_for_selector('.chatMessage.assistant')
+    violations = p.evaluate('''async()=> (await axe.run()).violations.map(v=>[v.id,v.nodes.map(n=>n.target)])''')
+    assert not violations, violations
+    assert len(calls)==1
+    assert p.locator('[data-act^="chatTest-"]').count()==1
+    p.locator('[data-act^="chatTest-"]').click()
+    p.wait_for_selector('#guidedValue')
+    p.fill('#guidedValue','1')
+    p.click('[data-act=guideContinue]')
+    p.wait_for_selector('#guidedValue')
+    p.fill('#guidedValue',goal_date.isoformat())
+    p.click('[data-act=guideContinue]')
+    p.wait_for_selector('.goalForecast')
+    assert 'Savings goal' not in u.text('.planNotes')
+    assert not u.errors,u.errors
+    u.fits()
+    p.close()
+    print('PASS chat to local preview',flush=True)
+
+def company_chat_handoff(b,url):
+    u=UI(b,url,open_page=False)
+    p=u.p
+    p.set_default_timeout(5500)
+    calls=[]
+    p.route('**/api/mode',lambda r:r.fulfill(json={'configured':True}))
+    def route(r):
+        body=r.request.post_data_json
+        calls.append((r.request.url,body))
+        if r.request.url.endswith('/api/agent-chat'):
+            assert body['track']=='company'
+            assert body['context']['scenario']=='none'
+            r.fulfill(json={
+                'revision':body['revision'],
+                'reply':'We can shape that into a company cash-flow test.',
+                'suggestions':['Explore a hiring plan']
+            })
+        else:
+            assert r.request.url.endswith('/api/agent-read')
+            r.fulfill(json={
+                'revision':body['revision'],
+                'kind':'hire',
+                'facts':[],
+                'focus':'engineering',
+                'question':'How many new engineers should I test?'
+            })
+    p.route('**/api/agent-*',route)
+    p.goto(url)
+    u.click('company')
+    p.wait_for_selector('#companyAsk')
+    u.click('chat')
+    p.wait_for_selector('#loChatForm')
+    p.fill('#chatInput','What should I review before hiring?')
+    p.click('#loChatForm [type=submit]')
+    p.wait_for_selector('.chatMessage.assistant')
+    p.locator('[data-act^="chatTest-"]').click()
+    p.wait_for_selector('#companyForm')
+    assert p.locator('#companyKind').input_value()=='hire'
+    assert len(calls)==2
+    assert not u.errors,u.errors
+    u.fits()
+    p.close()
+    print('PASS company chat to scenario setup',flush=True)
+
 if __name__=='__main__':
     proc,url=server()
     try:
@@ -166,6 +263,8 @@ if __name__=='__main__':
                 local_review(b,url+'/',offline)
             for lang in ['en','ar']:
                 guided_goal(b,url+'/',lang)
+            chat_handoff(b,url+'/')
+            company_chat_handoff(b,url+'/')
             b.close()
     finally:
         proc.terminate()

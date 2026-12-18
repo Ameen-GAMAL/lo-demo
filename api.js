@@ -78,7 +78,8 @@ function exact(obj, keys) {
 }
 function prepareRequest(path, b) {
   check(b && Number.isSafeInteger(b.revision) && b.revision >= 0)
-  if (path === '/api/agent-read' || path === '/api/agent-explain') return agentRequest(path, b)
+  if (path === '/api/agent-read' || path === '/api/agent-explain' || path === '/api/agent-chat')
+    return agentRequest(path, b)
   if (path === '/api/company') {
     exact(b, 'revision kind concentrated tight draining')
     check(['hire', 'software', 'branch', 'custom'].includes(b.kind))
@@ -185,8 +186,7 @@ export function makeApi(
     const reply = (code, data) =>
       res.writeHead(code, { 'Content-Type': 'application/json' }).end(JSON.stringify(data))
     if (path === '/api/supabase-config' && req.method === 'GET') {
-      const url =
-        typeof env.SUPABASE_URL === 'string' ? env.SUPABASE_URL.trim().replace(/\/+$/, '') : ''
+      const url = typeof env.SUPABASE_URL === 'string' ? env.SUPABASE_URL.trim().replace(/\/+$/, '') : ''
       const key = env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY || ''
       const publishableKey = typeof key === 'string' ? key.trim() : ''
       let validUrl = false
@@ -233,6 +233,7 @@ export function makeApi(
         '/api/company',
         '/api/agent-read',
         '/api/agent-explain',
+        '/api/agent-chat',
       ].includes(path) ||
       req.method !== 'POST'
     )
@@ -253,7 +254,7 @@ export function makeApi(
       req.setEncoding('utf8')
       for await (const part of req) {
         raw += part
-        check(raw.length <= 2048)
+        check(raw.length <= (path === '/api/agent-chat' ? 8192 : 2048))
       }
       data = prepareRequest(path, JSON.parse(raw))
     } catch {

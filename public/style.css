@@ -1522,7 +1522,7 @@ dialog:has(.bank-shell) .body {
   margin: 6px 0;
   color: var(--bank-ink);
   font-size: clamp(21px, 3vw, 28px);
-  letter-spacing: -.035em;
+  letter-spacing: -0.035em;
 }
 .bank-intro p,
 .bank-stage-heading p,
@@ -1537,7 +1537,7 @@ dialog:has(.bank-shell) .body {
   color: #526b5e;
   font-size: 10px;
   font-weight: 750;
-  letter-spacing: .12em;
+  letter-spacing: 0.12em;
 }
 .bank-count,
 .micro-label,
@@ -1549,7 +1549,7 @@ dialog:has(.bank-shell) .body {
   background: #fff;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: .05em;
+  letter-spacing: 0.05em;
   white-space: nowrap;
 }
 .bank-account-list {
@@ -1571,7 +1571,10 @@ dialog:has(.bank-shell) .body {
   background: #fff;
   text-align: start;
   cursor: pointer;
-  transition: border-color .16s ease, transform .16s ease, background-color .16s ease;
+  transition:
+    border-color 0.16s ease,
+    transform 0.16s ease,
+    background-color 0.16s ease;
 }
 .bank-account-card:hover {
   border-color: #88a99a;
@@ -1611,7 +1614,7 @@ dialog:has(.bank-shell) .body {
   color: #536c60;
   font-size: 9px;
   font-weight: 750;
-  letter-spacing: .09em;
+  letter-spacing: 0.09em;
 }
 .bank-account-copy strong {
   overflow-wrap: anywhere;
@@ -1707,7 +1710,7 @@ dialog:has(.bank-shell) .body {
   background: #eaf3ed;
   font-size: 9px;
   font-weight: 750;
-  letter-spacing: .06em;
+  letter-spacing: 0.06em;
 }
 .bank-selected-preview {
   display: flex;
@@ -1765,7 +1768,9 @@ dialog:has(.bank-shell) .body {
   animation: bank-progress 1s ease-in-out infinite alternate;
 }
 @keyframes bank-progress {
-  to { transform: translateX(125%); }
+  to {
+    transform: translateX(125%);
+  }
 }
 .bank-error {
   padding: 10px 12px;
@@ -1819,7 +1824,7 @@ dialog:has(.bank-shell) .body {
   margin: 7px 0 4px;
   color: var(--bank-ink);
   font-size: clamp(15px, 2vw, 19px);
-  letter-spacing: -.025em;
+  letter-spacing: -0.025em;
   overflow-wrap: anywhere;
 }
 .bank-kpi .positive,
@@ -1832,7 +1837,7 @@ dialog:has(.bank-shell) .body {
 }
 .bank-analysis-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(300px, .75fr);
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr);
   gap: 14px;
   align-items: start;
 }
@@ -1994,7 +1999,7 @@ dialog:has(.bank-shell) .body {
   background: #fffefa;
   font-size: 9px;
   font-weight: 700;
-  letter-spacing: .07em;
+  letter-spacing: 0.07em;
   white-space: nowrap;
 }
 .scenario-badge .icon {
@@ -2686,6 +2691,14 @@ select:focus {
   .tools {
     height: 65px;
     gap: 18px;
+  }
+  .tools .chatLaunch {
+    width: 38px;
+    min-width: 38px;
+    justify-content: center;
+    gap: 0;
+    padding-inline: 0;
+    font-size: 0;
   }
   .mode,
   .profileName small {
@@ -6745,5 +6758,182 @@ select:focus {
   .setup .quickSteps.journeySteps li + li:before {
     width: clamp(8px, 2.5vw, 12px);
     margin-inline: 2px 1px;
+  }
+}
+
+dialog:has(.loChat) {
+  width: min(700px, 95vw);
+}
+dialog:has(.loChat) .body {
+  max-height: calc(91dvh - 68px);
+  overflow-y: auto;
+}
+.loChat {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.chatTopline,
+.chatContext,
+.chatComposer,
+.chatSuggestion {
+  display: flex;
+  align-items: center;
+}
+.chatTopline {
+  justify-content: space-between;
+  gap: 12px;
+}
+.chatContext {
+  gap: 7px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 650;
+}
+.loChat .chatTopline .link {
+  justify-self: auto;
+  white-space: nowrap;
+}
+.chatPrivacy,
+.chatWelcome {
+  margin: 0;
+  padding: 13px 15px;
+  border: 1px solid #dce4d9;
+  border-radius: 13px;
+  background: #f5f7f0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.chatWelcome strong {
+  display: block;
+  color: var(--ink);
+  font-size: 15px;
+}
+.chatWelcome p {
+  margin: 6px 0 11px;
+}
+.chatStarters,
+.chatSuggestions {
+  display: grid;
+  gap: 8px;
+}
+.chatStarters .chip {
+  width: 100%;
+  border-radius: 10px;
+}
+.chatLog {
+  display: flex;
+  max-height: min(43dvh, 430px);
+  min-height: 110px;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  padding: 2px 2px 8px;
+  scroll-behavior: smooth;
+}
+.chatMessage {
+  align-self: flex-start;
+  max-width: 90%;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px 14px 14px 4px;
+  background: var(--pale);
+  overflow-wrap: anywhere;
+}
+.chatMessage.user {
+  align-self: flex-end;
+  border-color: var(--forest);
+  border-radius: 14px 14px 4px;
+  background: var(--forest);
+  color: white;
+}
+.chatMessage p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.chatSuggestions {
+  margin-top: 10px;
+}
+.chatSuggestion {
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #ffffff60;
+  font-size: 13px;
+}
+.chatMessage.user .chatSuggestion {
+  color: var(--ink);
+}
+.chatSuggestion .link {
+  justify-self: auto;
+  padding: 4px 0;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.chatStatus {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.chatStatus .link {
+  justify-self: auto;
+}
+.chatError,
+.chatUnavailable {
+  margin: 0;
+}
+.chatComposer {
+  align-items: flex-end;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.chatComposer textarea {
+  min-height: 70px;
+  max-height: 180px;
+}
+.body .chatComposer .primary {
+  width: auto;
+  min-height: 46px;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  dialog:has(.loChat) {
+    width: 96vw;
+  }
+  .chatLog {
+    max-height: 42dvh;
+  }
+  .chatMessage {
+    max-width: 96%;
+  }
+  .chatComposer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .body .chatComposer .primary {
+    width: 100%;
+  }
+}
+@media (max-width: 380px) {
+  .setup .quickTools [data-act='chat'] {
+    width: 36px;
+    min-width: 36px;
+    justify-content: center;
+    gap: 0;
+    padding-inline: 0;
+    font-size: 0;
+  }
+  .setup .quickTools [data-act='account'] {
+    width: 36px;
+    min-width: 36px;
+    justify-content: center;
+    gap: 0;
+    padding-inline: 0;
+    font-size: 0;
   }
 }

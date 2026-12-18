@@ -423,6 +423,16 @@ export function workspace() {
       t('Based only on scheduled amounts.', 'حسب المبالغ المجدولة فقط.'),
     ].join('\n')
   }
+  function context() {
+    const r = result.after
+    return {
+      horizon: days,
+      closing: r.close,
+      lowest: r.low,
+      reserveProtected: r.feasible,
+      changeCount: items.filter((_, i) => !result.details[i]?.invalid).length,
+    }
+  }
   function action(id, s) {
     if (id.startsWith('shift-')) {
       const i = Number(id.slice(6)),
@@ -609,6 +619,7 @@ export function workspace() {
     audit,
     challenge,
     summary,
+    context,
     selectDate: (date) => {
       const i = indexOfDay(date)
       if (Number.isInteger(i) && i >= 0 && i < days) day = i

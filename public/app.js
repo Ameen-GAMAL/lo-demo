@@ -62,6 +62,7 @@ import {
 import { presets } from './examples.js'
 import { fromHistory, parseCSV, readCSV } from './history.js'
 import { createPanel, importPanel, fileError, editor, hints, readEditor } from './assumptions.js'
+import { collected, compareCompany, operating } from './company.js'
 import { allowedFor, localRead, validateRead, changesFor, observe, verifyChoice } from './intent.js'
 import { activity, errorText, examples, notePanel, post } from './review.js'
 import {
@@ -142,6 +143,15 @@ let authReturnPending = authCallbackPending
 let configured = false,
   note,
   controller
+let chat = {
+  track: 'personal',
+  messages: [],
+  draft: '',
+  busy: false,
+  error: '',
+  controller: null,
+}
+let chatRevision = 0
 let cloudProfiles = null,
   cloudProfilesUser = null
 function clearNote() {
@@ -161,7 +171,13 @@ function persistGoalsForActiveProfile() {
   try {
     persist(next)
   } catch {
-    setCloudMessage('', t('Goal saved in this session but not on this device.', 'حُفظ الهدف في الجلسة فقط ولم يُحفظ على الجهاز.'))
+    setCloudMessage(
+      '',
+      t(
+        'Goal saved in this session but not on this device.',
+        'حُفظ الهدف في الجلسة فقط ولم يُحفظ على الجهاز.'
+      )
+    )
   }
   profiles = next
   if (cloudState().user) writeCloudProfiles(next).catch(() => {})
@@ -303,6 +319,17 @@ function header() {
     <span class="eyebrow">${t('Your financial twin', 'توأمك المالي')}</span>
     <div class="tools">
     <span class="mode ${mode === 'live' ? 'live' : ''}">${status}</span>
+    ${btn(
+      'chat',
+      t('Chat with LŌ', 'دردش مع لو'),
+      'spark',
+      'border chatLaunch',
+      'aria-label="' +
+        t('Chat with LŌ', 'دردش مع لو') +
+        '" title="' +
+        t('Chat with LŌ', 'دردش مع لو') +
+        '"'
+    )}
     ${btn('reset', '<span>' + t('Reset', 'إعادة ضبط') + '</span>', 'reset', 'resetBtn', 'aria-label="' + t('Reset', 'إعادة ضبط') + '"')}
     ${btn('lang', t('العربية', 'English') + icon('down'), 'globe', 'lang')}
     ${btn('profile', `<span class="avatar" aria-hidden="true">${esc([...twinName()][0])}</span><span class="profileName">${esc(twinName())} <small>${demo}</small></span>${risk ? '<span class="sr">' + t('Reserve at risk', 'الاحتياطي معرّض للخطر') + '</span>' : ''}${icon('down')}`, '', 'profile')}
@@ -542,12 +569,202 @@ function ledger(i) {
 function draftPanel() {
   return `${!home && run.proposal ? `<p class="amber">${t('Requires agreement to pay earlier.', 'يحتاج موافقة على الدفع المبكر.')}</p>` : ''}<p>${t('Private draft. Nothing is sent.', 'مسودة خاصة. ما راح نرسل شي.')}</p><textarea id="draft" aria-labelledby="dialogtitle" readonly rows="7">${esc(home ? plan.summary() : phone() ? phoneDraft(s, run) : draft(s, run))}</textarea><p role="status" id="copyStatus"></p>${btn('copy', t('Copy draft', 'نسخ المسودة'), 'copy', 'primary')}`
 }
+function activeChatTrack() {
+  return setup?.business || (setup?.dashboard && profiles.active === 'company') ? 'company' : 'personal'
+}
+function chatContext() {
+  if (chat.track === 'company') {
+    const business = setup?.business
+    const x = business?.x || (setup?.dashboard ? profiles.company?.base : null)
+    if (!x) return null
+    const scenario = ['hire', 'software', 'branch', 'custom'].includes(business?.kind)
+      ? business.kind
+      : 'none'
+    const horizon = business?.months === 12 ? 12 : 6
+    let result = null
+    if (scenario !== 'none') {
+      try {
+        result = compareCompany(x, scenario, horizon, business.shock || 'normal').now
+      } catch {
+        return null
+      }
+    }
+    return {
+      stage: scenario === 'none' ? 'setup' : 'scenario',
+      horizon,
+      opening: decimal(x.opening),
+      reserve: decimal(x.reserve),
+      monthlyIncome: decimal(collected(x)),
+      monthlyCosts: decimal(operating(x)),
+      closing: result ? decimal(result.close) : null,
+      lowest: result ? decimal(result.low) : null,
+      reserveProtected: result ? result.feasible : null,
+      changeCount: scenario === 'none' ? 0 : 1,
+      scenario,
+    }
+  }
+  if (!s) return null
+  const active = home && !setup ? plan.context() : null
+  const income = s.rules.filter((rule) => rule.value > 0).reduce((sum, rule) => sum + rule.value, 0)
+  const costs = s.rules.filter((rule) => rule.value < 0).reduce((sum, rule) => sum - rule.value, 0)
+  return {
+    stage: active ? 'active' : 'setup',
+    horizon: active?.horizon || s.days,
+    opening: decimal(s.opening),
+    reserve: decimal(s.reserve),
+    monthlyIncome: decimal(income),
+    monthlyCosts: decimal(costs),
+    closing: decimal(active?.closing ?? run.front.close),
+    lowest: decimal(active?.lowest ?? run.front.low),
+    reserveProtected: active?.reserveProtected ?? run.front.feasible,
+    changeCount: active?.changeCount || 0,
+    scenario: 'none',
+  }
+}
+function canTestChatIdea() {
+  return (
+    (!!home && !setup && !!s) ||
+    !!setup?.business ||
+    (!!setup && !setup.business && setup.step >= 2 && !!s)
+  )
+}
+function chatPanel() {
+  const context = chatContext()
+  const starters =
+    chat.track === 'company'
+      ? [
+          t('What pressure points should I review?', 'شنو أهم نقاط الضغط اللي أراجعها؟'),
+          t('How could I stage a hiring decision?', 'شلون أقدر أوزّع قرار التوظيف؟'),
+          t('What should I test before expanding?', 'شنو أختبر قبل التوسع؟'),
+        ]
+      : [
+          t('How can I protect my reserve?', 'شلون أحافظ على احتياطيي؟'),
+          t('What should I check before a purchase?', 'شنو أراجع قبل الشراء؟'),
+          t('What changes could I test?', 'شنو التغييرات اللي أقدر أختبرها؟'),
+        ]
+  const messages = chat.messages
+    .map(
+      (message, messageIndex) => `<article class="chatMessage ${message.role}" dir="auto">
+        <p>${esc(message.content)}</p>
+        ${
+          message.role === 'assistant' && message.suggestions?.length
+            ? `<div class="chatSuggestions">${message.suggestions
+                .map(
+                  (suggestion, suggestionIndex) =>
+                    `<div class="chatSuggestion"><span dir="auto">${esc(suggestion)}</span>${
+                      canTestChatIdea()
+                        ? btn(
+                            `chatTest-${messageIndex}-${suggestionIndex}`,
+                            t('Test idea', 'اختبر الفكرة'),
+                            'spark',
+                            'link'
+                          )
+                        : ''
+                    }</div>`
+                )
+                .join('')}</div>`
+            : ''
+        }
+      </article>`
+    )
+    .join('')
+  return `<section class="loChat">
+    <div class="chatTopline">
+      <span class="chatContext">${icon(context ? 'protect' : 'spark')}${context ? t('Current plan linked', 'الخطة الحالية مرتبطة') : t('Start a conversation', 'ابدأ المحادثة')}</span>
+      ${btn('chatClear', t('New chat', 'محادثة جديدة'), 'reset', 'link', chat.busy ? 'disabled' : '')}
+    </div>
+    <p class="chatPrivacy">${t('Your chat and a small fictional plan summary go to free AI models. CSV files and bank accounts are not sent. This chat stays in this browser session; nothing changes until you review and apply a local simulation.', 'تُرسل المحادثة وملخص افتراضي مختصر إلى نماذج ذكاء اصطناعي مجانية. لا نرسل ملفات CSV أو حسابات بنكية. تبقى المحادثة في جلسة المتصفح، ولا يتغير شيء حتى تراجع نتيجة المحاكاة المحلية وتوافق عليها.')}</p>
+    ${
+      chat.messages.length
+        ? `<div class="chatLog" role="log" aria-live="polite" aria-relevant="additions text">${messages}</div>`
+        : `<div class="chatWelcome">
+          <strong>${t('Talk through a decision before testing it.', 'ناقش قرارك قبل ما تختبره.')}</strong>
+          <p>${context ? t('I can use the current fictional plan to compare options. Choose a prompt or ask your own question.', 'أقدر أستخدم الخطة الافتراضية الحالية لمقارنة الخيارات. اختر سؤالًا أو اكتب سؤالك.') : t('Tell me whether you want to explore a personal or company decision. I can help you shape it into a local test.', 'قل لي إذا تبي تناقش قرارًا شخصيًا أو قرار شركة. أساعدك تحوله إلى تجربة محلية.')}</p>
+          <div class="chatStarters">${starters.map((starter, i) => btn(`chatStarter-${i}`, starter, 'spark', 'chip')).join('')}</div>
+        </div>`
+    }
+    ${chat.busy ? `<p class="chatStatus" role="status">${t('Thinking…', 'جاري التفكير…')} ${btn('chatCancel', t('Cancel', 'إلغاء'), '', 'link')}</p>` : ''}
+    ${chat.error ? `<p class="amber chatError" role="alert">${esc(chat.error)}</p>` : ''}
+    ${
+      configured
+        ? `<form id="loChatForm" class="chatComposer">
+          <label class="sr" for="chatInput">${t('Message LŌ', 'اكتب رسالة إلى لو')}</label>
+          <textarea id="chatInput" dir="auto" rows="2" maxlength="450" required placeholder="${t('Ask about your plan or an idea…', 'اسأل عن خطتك أو فكرة في بالك…')}">${esc(chat.draft)}</textarea>
+          <button type="submit" class="primary" ${chat.busy ? 'disabled' : ''}>${t('Send', 'إرسال')}${icon('next')}</button>
+        </form>`
+        : `<p class="chatUnavailable" role="status">${t('AI chat is offline right now. Your local simulator still works without AI.', 'المحادثة الذكية غير متاحة الآن. تقدر تستخدم المحاكي المحلي بدون ذكاء اصطناعي.')}</p>`
+    }
+  </section>`
+}
+async function sendChat(raw) {
+  const text = raw.trim()
+  if (!text || chat.busy || !configured) return
+  if (text.length > 450 || sensitive(text)) {
+    chat.error = errorText('private')
+    render()
+    return
+  }
+  const session = chat
+  session.draft = text
+  session.error = ''
+  session.busy = true
+  const userMessage = { role: 'user', content: text }
+  session.messages.push(userMessage)
+  let history = session.messages.slice(-8)
+  if (history[0]?.role === 'assistant') history = history.slice(1)
+  const controller = new AbortController()
+  session.controller = controller
+  render()
+  try {
+    const answer = await post(
+      'agent-chat',
+      {
+        revision: ++chatRevision,
+        language: ar ? 'ar' : 'en',
+        track: session.track,
+        context: chatContext(),
+        history,
+      },
+      controller.signal
+    )
+    if (chat !== session || controller.signal.aborted) return
+    session.messages.push({
+      role: 'assistant',
+      content: answer.reply,
+      suggestions: answer.suggestions,
+    })
+    session.draft = ''
+  } catch (err) {
+    if (chat !== session) return
+    session.messages.pop()
+    session.draft = text
+    if (!controller.signal.aborted) session.error = errorText(err.message)
+  } finally {
+    if (chat === session) {
+      session.busy = false
+      session.controller = null
+      render()
+      box.querySelector('#chatInput')?.focus({ preventScroll: true })
+    }
+  }
+}
 const panels = () => ({
+  chat: [t('Chat with LŌ', 'دردش مع لو'), chatPanel],
   audit: [t('Show the math', 'تفاصيل الحساب'), plan.audit],
   challenge: [t('Reality check', 'اختبار الواقع'), () => plan.challenge(s)],
   decision: [plan.title(), plan.form],
   phoneEdit: [t('Purchase assumptions', 'افتراضات الشراء'), () => phoneEditor(s)],
-  bank: [t('LŌ for Banks', 'لو للبنوك'), () => bankPanel({ step: bankStep, accountId: bankAccountId, loading: bankLoading, scenario: bankScenario, error: bankError })],
+  bank: [
+    t('LŌ for Banks', 'لو للبنوك'),
+    () =>
+      bankPanel({
+        step: bankStep,
+        accountId: bankAccountId,
+        loading: bankLoading,
+        scenario: bankScenario,
+        error: bankError,
+      }),
+  ],
   account: [t('Cloud account', 'الحساب السحابي'), () => cloudPanel(cloudProfiles)],
   create: [t('Create a twin', 'إنشاء توأم'), createPanel],
   import: [t('Import a fictional statement', 'استيراد كشف افتراضي'), importPanel],
@@ -678,9 +895,7 @@ for (const breakpoint of [compactNav, narrow]) {
 }
 function render(graphFocus = false) {
   setDateContext(
-    demo
-      ? DEMO_START
-      : staged?.s?.start || s?.start || (setup ? PERSONAL_START : DEMO_START)
+    demo ? DEMO_START : staged?.s?.start || s?.start || (setup ? PERSONAL_START : DEMO_START)
   )
   const active = document.activeElement?.dataset.act
   root.classList.toggle('showDemo', !!(demo || setup))
@@ -704,6 +919,10 @@ function render(graphFocus = false) {
     const [title, body] = panels()[modal]
     box.className = modal === 'expand' ? 'wide' : ''
     box.innerHTML = `<div class="dialogbar"><h2 id="dialogtitle">${title}</h2>${ico('close', t('Close', 'إغلاق'), 'close')}</div><div class="body">${body()}</div>`
+    if (modal === 'chat') {
+      const log = box.querySelector('.chatLog')
+      if (log) log.scrollTop = log.scrollHeight
+    }
     if (lastModal !== modal) box.scrollTop = 0
     if (!box.open) {
       returnFocus = active
@@ -1061,12 +1280,7 @@ async function runDecisionAgent(stage) {
   moveSetup()
   try {
     if (stage === 'read') {
-      const a = await interpret(
-        question,
-        b ? 'company' : 'personal',
-        signal,
-        s?.start || PERSONAL_START
-      )
+      const a = await interpret(question, b ? 'company' : 'personal', signal, s?.start || PERSONAL_START)
       if (signal.aborted || setup !== state) return
       if (b) openAgentDraft(b, a)
       else state.agent = a
@@ -1448,7 +1662,88 @@ root.addEventListener('input', (e) => {
   }
   if (e.target.id === 'firstDecision') setup.text = e.target.value
 })
+async function testChatIdea(id) {
+  const match = /^chatTest-(\d+)-(\d+)$/.exec(id)
+  if (!match) return
+  const message = chat.messages[Number(match[1])]
+  const text = message?.suggestions?.[Number(match[2])]
+  if (!text || !canTestChatIdea()) return
+  chat.controller?.abort()
+  chat.busy = false
+  chat.error = ''
+  chat.draft = ''
+  if (setup?.business) {
+    const business = setup.business
+    business.question = text
+    business.preset = null
+    business.agent = null
+    business.failure = ''
+    modal = ''
+    moveSetup()
+    if (configured) return runDecisionAgent('read')
+    return reviewQuestion(business, moveSetup)
+  }
+  if (setup && !setup.business && setup.step >= 2) {
+    setup.text = text
+    setup.agent = null
+    setup.failure = ''
+    modal = ''
+    moveSetup()
+    if (configured) return runDecisionAgent('read')
+    return setupChoice('askLocal')
+  }
+  clearNote()
+  note.raw = text
+  modal = 'note'
+  render()
+  return review(configured ? 'read' : 'readLocal')
+}
 async function act(id) {
+  if (id === 'chat') {
+    const track = activeChatTrack()
+    if (chat.track !== track) {
+      chat.controller?.abort()
+      chat = { track, messages: [], draft: '', busy: false, error: '', controller: null }
+    }
+    modal = 'chat'
+    render()
+    box.querySelector('#chatInput')?.focus({ preventScroll: true })
+    return
+  }
+  if (id.startsWith('chatStarter-')) {
+    const starters =
+      chat.track === 'company'
+        ? [
+            t('What pressure points should I review?', 'شنو أهم نقاط الضغط اللي أراجعها؟'),
+            t('How could I stage a hiring decision?', 'شلون أقدر أوزّع قرار التوظيف؟'),
+            t('What should I test before expanding?', 'شنو أختبر قبل التوسع؟'),
+          ]
+        : [
+            t('How can I protect my reserve?', 'شلون أحافظ على احتياطيي؟'),
+            t('What should I check before a purchase?', 'شنو أراجع قبل الشراء؟'),
+            t('What changes could I test?', 'شنو التغييرات اللي أقدر أختبرها؟'),
+          ]
+    return sendChat(starters[Number(id.slice('chatStarter-'.length))] || '')
+  }
+  if (id.startsWith('chatTest-')) return testChatIdea(id)
+  if (id === 'chatClear') {
+    chat.controller?.abort()
+    chat = {
+      track: activeChatTrack(),
+      messages: [],
+      draft: '',
+      busy: false,
+      error: '',
+      controller: null,
+    }
+    render()
+    box.querySelector('#chatInput')?.focus({ preventScroll: true })
+    return
+  }
+  if (id === 'chatCancel') {
+    chat.controller?.abort()
+    return
+  }
   if (id === 'account') {
     modal = 'account'
     render()
@@ -1526,7 +1821,9 @@ async function act(id) {
       }
       const next = normalizeProfiles(nextRaw)
       if (!next.personal && !next.company) {
-        setCloudMessage(t('The cloud profiles could not be validated.', 'تعذر التحقق من الملفات السحابية.'))
+        setCloudMessage(
+          t('The cloud profiles could not be validated.', 'تعذر التحقق من الملفات السحابية.')
+        )
         return
       }
       try {
@@ -1545,7 +1842,9 @@ async function act(id) {
       goalProfileTrack = null
       home = true
       setup = { step: 0, drafts: {}, dashboard: true }
-      setCloudMessage(t('Cloud profiles loaded on this device.', 'تم تحميل الملفات السحابية على هذا الجهاز.'))
+      setCloudMessage(
+        t('Cloud profiles loaded on this device.', 'تم تحميل الملفات السحابية على هذا الجهاز.')
+      )
       render()
     } catch {}
     return
@@ -1674,7 +1973,10 @@ async function act(id) {
         render()
       } catch {
         bankLoading = false
-        bankError = t('The fictional sample could not be loaded. Try again.', 'تعذر تحميل العينة الافتراضية. حاول مرة أخرى.')
+        bankError = t(
+          'The fictional sample could not be loaded. Try again.',
+          'تعذر تحميل العينة الافتراضية. حاول مرة أخرى.'
+        )
         render()
       }
     }, 420)
@@ -1844,6 +2146,7 @@ async function act(id) {
     modal = ''
   } else if (id === 'lang') language(!ar)
   else if (id === 'close') {
+    if (modal === 'chat') chat.controller?.abort()
     modal = ''
     clearNote()
   } else if (id === 'profile' || panels()[id]) modal = id
@@ -1907,6 +2210,10 @@ async function act(id) {
 }
 box.addEventListener('submit', async (e) => {
   e.preventDefault()
+  if (e.target.id === 'loChatForm') {
+    const text = box.querySelector('#chatInput')?.value || ''
+    return sendChat(text)
+  }
   if (e.target.id === 'cloudSignIn') {
     try {
       await requestCloudSignIn(e.target.elements.email.value)
@@ -2017,7 +2324,11 @@ if (location.protocol !== 'file:' && !document.querySelector('meta[name=mariam]'
     .then((data) => {
       if (data.configured) {
         configured = true
-        if (!modal && !demo && (!setup || setup.step === 2 || (setup.business && !setup.business.edit)))
+        if (
+          !demo &&
+          (modal === 'chat' ||
+            (!modal && (!setup || setup.step === 2 || (setup.business && !setup.business.edit))))
+        )
           render()
       }
     })
@@ -2037,13 +2348,8 @@ if (location.protocol !== 'file:')
       callbackUrl.searchParams.delete('code')
       callbackUrl.searchParams.delete('state')
       const hashParams = new URLSearchParams(callbackUrl.hash.slice(1))
-      if (hashParams.has('access_token') || hashParams.has('refresh_token'))
-        callbackUrl.hash = ''
-      history.replaceState(
-        null,
-        '',
-        callbackUrl.pathname + callbackUrl.search + callbackUrl.hash
-      )
+      if (hashParams.has('access_token') || hashParams.has('refresh_token')) callbackUrl.hash = ''
+      history.replaceState(null, '', callbackUrl.pathname + callbackUrl.search + callbackUrl.hash)
     }
     render()
   }).catch(() => {})

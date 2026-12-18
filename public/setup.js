@@ -26,7 +26,10 @@ function welcome(cloud = {}) {
             <span>${
               cloud.user
                 ? `${t('Signed in as', 'تم تسجيل الدخول باسم')} <bdi>${esc(cloud.user.email || '')}</bdi>. ${t('Manage your saved profiles and sync.', 'أدر ملفاتك المحفوظة وزامنها.')}`
-                : t('Sign in or create an account to sync saved personal and company profiles across devices.', 'سجّل الدخول أو أنشئ حسابًا لمزامنة الملفات الشخصية وملفات الشركة بين أجهزتك.')
+                : t(
+                    'Sign in or create an account to sync saved personal and company profiles across devices.',
+                    'سجّل الدخول أو أنشئ حسابًا لمزامنة الملفات الشخصية وملفات الشركة بين أجهزتك.'
+                  )
             }</span>
           </div>
           ${btn('account', cloud.user ? t('Manage cloud account', 'إدارة الحساب السحابي') : t('Sign in or create account', 'تسجيل الدخول أو إنشاء حساب'), 'shield', cloud.user ? 'border' : 'primary')}
@@ -189,7 +192,7 @@ export function setupPage(state, s, configured, profiles = {}, plan, cloud = {})
     <header class="quickBar ${state.saving ? 'noSteps' : ''}">
       <div class="quickLogo" dir="ltr">LŌ <i>|</i> <span lang="ar">لو</span></div>
       ${state.saving ? '' : journeyProgress(journeyStep)}
-      <div class="quickTools">${!state.working && !state.saving && !state.agent && ((b && !b.kind) || (!b && step === 2)) ? btn('exitCompany', t('Change twin', 'تغيير التوأم'), 'twin', 'link') : ''}${btn('account', t('Cloud account', 'الحساب السحابي'), 'shield', 'link')}${btn('lang', t('العربية', 'English'), 'globe', 'quickLang')}</div>
+      <div class="quickTools">${!state.working && !state.saving && !state.agent && ((b && !b.kind) || (!b && step === 2)) ? btn('exitCompany', t('Change twin', 'تغيير التوأم'), 'twin', 'link') : ''}${!state.saving && !state.working ? btn('chat', t('Chat', 'دردشة'), 'spark', 'link', 'aria-label="' + t('Chat with LŌ', 'دردش مع لو') + '"') : ''}${btn('account', t('Cloud account', 'الحساب السحابي'), 'shield', 'link', 'aria-label="' + t('Cloud account', 'الحساب السحابي') + '"')}${btn('lang', t('العربية', 'English'), 'globe', 'quickLang', 'aria-label="' + t('Switch to Arabic', 'التبديل للإنجليزية') + '"')}</div>
     </header>
     ${state.saving ? '' : journeyPrompt(journeyStep, { saved: state.dashboard })}
     ${controls ? '<div class="loControls">' + controls + '</div>' : ''}
