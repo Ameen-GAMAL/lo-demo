@@ -1,6 +1,21 @@
 export const START = '2026-12-14',
+  DEMO_START = START,
+  PERSONAL_START = (() => {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kuwait',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      })
+        .formatToParts(new Date())
+        .map(({ type, value }) => [type, value])
+    )
+    return `${parts.year}-${parts.month}-${parts.day}`
+  })(),
   WINDOWS = [7, 30, 90, 365],
   MAX = 999999999
+let activeStart = START
 export const isIncomeRule = (r) => ['income', 'salary', 'allowance', 'client', 'credit'].includes(r.key)
 export function check(ok, code = 'invalid', row) {
   if (!ok) throw Object.assign(new Error(code), { row })
@@ -30,11 +45,16 @@ export function decimal(n) {
       : '')
   )
 }
-export const dateAt = (i, start = START) =>
+export const getDateContext = () => activeStart
+export function setDateContext(start = START) {
+  check(validDate(start), 'date')
+  activeStart = start
+}
+export const dateAt = (i, start = activeStart) =>
   new Date(Date.parse(start) + 86400000 * i).toISOString().slice(0, 10)
 export const validDate = (s) =>
   /^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s)) && dateAt(0, s) === s
-export const indexOfDay = (date, start = START) => (Date.parse(date) - Date.parse(start)) / 86400000
+export const indexOfDay = (date, start = activeStart) => (Date.parse(date) - Date.parse(start)) / 86400000
 export const money = (n, min = 0, max = MAX) =>
   check(Number.isSafeInteger(n) && n >= min && n <= max, 'amount')
 export const within = (i, min = 0, max = 364) =>
@@ -43,7 +63,8 @@ export const sensitive = (s) =>
   /(?:\d[ -]?){9,}|KW\d{2}[A-Z]{4}|(?:\d[ .-]?){13,}|\b(?:iban|password|passcode|otp|pin|swift|verification code|one.time (?:code|password)|security code|routing number|passphrase|cvv|cvc|api[_ -]?key|secret|token|account number|card number)\b|sk-[\w-]{8,}|كلمة (المرور|السر)|رمز (الدخول|التحقق)|رقم (الحساب|البطاقة)|آيبان|ا[يى]بان|[\w.-]+@[\w.-]+\./i.test(
     normalize(s)
   )
-export const base = (opening = 230000) => ({
+export const base = (opening = 230000, start = activeStart) => ({
+  start,
   opening,
   reserve: 30000,
   rent: 180000,
@@ -56,7 +77,7 @@ export const base = (opening = 230000) => ({
   rules: [],
   days: 7,
 })
-export function summarize(opening, reserve, events, count, start = START) {
+export function summarize(opening, reserve, events, count, start = activeStart) {
   money(opening, -200 * MAX, 200 * MAX)
   money(reserve)
   within(count, 1, 365)
@@ -105,7 +126,7 @@ export function summarize(opening, reserve, events, count, start = START) {
     missing: Math.max(0, reserve - low),
   }
 }
-export function occurrences(rule, start = START, count = 365) {
+export function occurrences(rule, start = activeStart, count = 365) {
   const { day, from = start, until } = rule
   within(day, 1, 31)
   check(validDate(from) && (!until || (validDate(until) && until >= from)), 'date')
@@ -122,6 +143,7 @@ export function occurrences(rule, start = START, count = 365) {
   return dates
 }
 export function personalEvents(s) {
+  const start = s.start || activeStart
   const events = [],
     seen = new Set()
   function push(e) {
@@ -156,14 +178,14 @@ export function personalEvents(s) {
       check(!r.move, 'date')
       continue
     }
-    const dates = occurrences(r)
+    const dates = occurrences(r, start)
     if (r.move) {
       check(
         r.value > 0 &&
           dates.includes(r.move.date) &&
           validDate(r.move.to) &&
           r.move.to > r.move.date &&
-          r.move.to <= dateAt(364) &&
+          r.move.to <= dateAt(364, start) &&
           !dates.includes(r.move.to),
         'date'
       )
@@ -173,7 +195,7 @@ export function personalEvents(s) {
       push({
         key: r.key,
         label: r.label,
-        day: indexOfDay(delayed ? r.move.to : date),
+        day: indexOfDay(delayed ? r.move.to : date, start),
         id: r.id + date,
         ruleId: r.id,
         order: r.value > 0 ? 60 : 40,
@@ -187,6 +209,7 @@ export function personalEvents(s) {
   return events
 }
 export function prepare(s) {
+  const start = s.start || activeStart
   check(WINDOWS.includes(s.days), 'date')
   money(s.rent, 1)
   money(s.advance, 0, s.rent)
@@ -214,7 +237,7 @@ export function prepare(s) {
     add('late', s.lateDay, 50, late * share, 'expected', late)
     add('refund', 6, 70, s.deposit, 'conditional')
     add('repay', 6, 80, -early * extra, 'conditional', early)
-    return { ...summarize(s.opening, s.reserve, events, s.days), late, extra }
+    return { ...summarize(s.opening, s.reserve, events, s.days, start), late, extra }
   }
   const front = run(),
     max = run(s.late === 5 ? 0 : cap)

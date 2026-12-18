@@ -10,10 +10,12 @@ import {
   personalEvents,
   summarize,
   WINDOWS,
+  START,
 } from './core.js'
 
 // A savings transfer removes spendable cash, not wealth.
 export function project(s, items = [], days = 30) {
+  const start = s.start || START
   check(WINDOWS.includes(days), 'date')
   const events = personalEvents({ ...s, days: 365, books: false })
   const baseline = events.filter((e) => e.day < days)
@@ -27,7 +29,7 @@ export function project(s, items = [], days = 30) {
     check(['cost', 'income', 'save', 'delay', 'adjust'].includes(kind), 'invalid')
     check(name && name.length <= 55 && !sensitive(name), 'private')
     check(validDate(date), 'date')
-    const day = indexOfDay(date)
+    const day = indexOfDay(date, start)
     within(day)
     if (kind === 'adjust') {
       money(amount)
@@ -60,10 +62,15 @@ export function project(s, items = [], days = 30) {
     if (kind === 'save') money(target, 1)
     check(['once', 'weekly', 'monthly'].includes(repeat), 'date')
     if (item.until)
-      check(validDate(item.until) && item.until >= date && item.until <= dateAt(364), 'date')
+      check(
+        validDate(item.until) && item.until >= date && item.until <= dateAt(364, start),
+        'date'
+      )
     const schedule =
       repeat === 'monthly'
-        ? occurrences({ day: Number(date.slice(-2)), from: date, clamp: true }).map((d) => indexOfDay(d))
+        ? occurrences({ day: Number(date.slice(-2)), from: date, clamp: true }, start).map((d) =>
+            indexOfDay(d, start)
+          )
         : repeat === 'weekly'
           ? Array.from({ length: Math.ceil((365 - day) / 7) }, (_, n) => day + 7 * n)
           : [day]
@@ -71,7 +78,7 @@ export function project(s, items = [], days = 30) {
       net = 0,
       goal = null
     for (const d of schedule) {
-      if (goal !== null || d >= days || (item.until && dateAt(d) > item.until)) break
+      if (goal !== null || d >= days || (item.until && dateAt(d, start) > item.until)) break
       const value =
         kind === 'income' ? amount : kind === 'cost' ? -amount : -Math.min(amount, target + net)
       const signature = JSON.stringify([name.trim().toLowerCase(), kind, d, value])
@@ -93,15 +100,16 @@ export function project(s, items = [], days = 30) {
     ...changes.filter((e) => e.day < days),
   ].filter((e) => e.value !== 0)
   for (const id of moved) check(!replacements.has(id), 'duplicate')
-  const before = summarize(s.opening, s.reserve, baseline, days)
-  const after = summarize(s.opening, s.reserve, revised, days)
+  const before = summarize(s.opening, s.reserve, baseline, days, start)
+  const after = summarize(s.opening, s.reserve, revised, days, start)
   return { before, after, details, receipts: events.filter((e) => e.value > 0) }
 }
 
 export function savingsGoalPlan(s, target, deadline, baseItems = []) {
+  const start = s.start || START
   money(target, 1)
   check(validDate(deadline), 'date')
-  const end = indexOfDay(deadline)
+  const end = indexOfDay(deadline, start)
   within(end)
   const baseline = project(s, baseItems, 365)
   const nextIncome = baseline.receipts.sort((a, b) => a.day - b.day)[0]
@@ -115,10 +123,10 @@ export function savingsGoalPlan(s, target, deadline, baseItems = []) {
   const firstDay = Array.from(
     { length: Math.min(31, end - initialDay + 1) },
     (_, offset) => initialDay + offset
-  ).find((day) => !usedDays.has(Number(dateAt(day).slice(-2))))
+  ).find((day) => !usedDays.has(Number(dateAt(day, start).slice(-2))))
   if (firstDay === undefined)
     return { feasible: false, count: 0, required: null, maxSafe: 0, target, deadline }
-  const firstDate = dateAt(firstDay)
+  const firstDate = dateAt(firstDay, start)
   const dates = occurrences(
     {
       day: Number(firstDate.slice(-2)),
@@ -145,13 +153,13 @@ export function savingsGoalPlan(s, target, deadline, baseItems = []) {
   }
   const calculated = project(s, [...baseItems, item], 365)
   const reached = calculated.details[baseItems.length].goal
-  const completionDate = reached === null ? null : dateAt(reached)
+  const completionDate = reached === null ? null : dateAt(reached, start)
   const feasible = calculated.after.feasible && completionDate !== null && completionDate <= deadline
 
   const withAmount = (amount) => ({
     ...item,
     amount,
-    until: dateAt(364),
+    until: dateAt(364, start),
   })
   let low = 0
   let high = target
@@ -174,30 +182,32 @@ export function savingsGoalPlan(s, target, deadline, baseItems = []) {
     maxSafe: low,
     safeFeasible: safe ? safe.after.feasible : true,
     safeLow: safe?.after.low ?? baseline.after.low,
-    safeCompletionDate: safeReached === null || safeReached === undefined ? null : dateAt(safeReached),
+    safeCompletionDate:
+      safeReached === null || safeReached === undefined ? null : dateAt(safeReached, start),
   }
 }
 
 // A one-off cost paid before income must move beyond every day it leaves below reserve.
 // Verify the candidate against the full ledger, including events before the purchase.
 export function laterPurchase(s, items, days, index, result = project(s, items, days)) {
+  const start = s.start || START
   const x = items[index]
   if (
     !x ||
     x.kind !== 'cost' ||
     x.repeat !== 'once' ||
     result.after.feasible ||
-    indexOfDay(x.date) >= days
+    indexOfDay(x.date, start) >= days
   )
     return null
   const d = result.after.days.findLastIndex((row) => row.low < s.reserve) + 1
-  if (d >= days || d <= indexOfDay(x.date)) return null
+  if (d >= days || d <= indexOfDay(x.date, start)) return null
   const next = items.slice()
-  next[index] = { ...x, date: dateAt(d) }
+  next[index] = { ...x, date: dateAt(d, start) }
   try {
     const trial = project(s, next, days)
     if (!trial.after.feasible) return null
-    return { date: dateAt(d), low: trial.after.low, close: trial.after.close }
+    return { date: dateAt(d, start), low: trial.after.low, close: trial.after.close }
   } catch (err) {
     if (err.message === 'duplicate') return null
     throw err
@@ -205,10 +215,11 @@ export function laterPurchase(s, items, days, index, result = project(s, items, 
 }
 
 export function stress(s, after) {
+  const start = s.start || START
   const events = after.days.flatMap((row) => row.events).filter((e) => e.id !== 'opening')
   const next = events.find((e) => e.value > 0)
   const count = after.days.length
-  const simulate = (rows) => summarize(s.opening, s.reserve, rows, count)
+  const simulate = (rows) => summarize(s.opening, s.reserve, rows, count, start)
   const bill = { id: 'unexpected', value: -25000, order: 40, day: 0 }
   const delayed = next
     ? events.map((e) => (e === next ? { ...e, day: e.day + 7 } : e)).filter((e) => e.day < count)

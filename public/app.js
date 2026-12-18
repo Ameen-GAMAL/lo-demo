@@ -63,6 +63,10 @@ import {
   indexOfDay,
   validDate,
   sensitive,
+  DEMO_START,
+  PERSONAL_START,
+  setDateContext,
+  getDateContext,
 } from './core.js'
 import {
   ar,
@@ -159,8 +163,12 @@ function start(id = 'mariam', data) {
   stored = null
   mode = 'offline'
   profile = id
-  rows = data?.rows ?? parseCSV(presets[id])
-  s = data?.s ?? fromHistory(rows, id)
+  const startDate =
+    data?.s?.start || (id === 'custom' || id === 'imported' ? PERSONAL_START : DEMO_START)
+  rows = data?.rows ?? parseCSV(presets[id], startDate)
+  s = data?.s ?? fromHistory(rows, id, startDate)
+  s.start ||= startDate
+  setDateContext(s.start)
   staged = null
   undo = []
   issue = ''
@@ -193,6 +201,7 @@ const names = () =>
     : [t('I front the deposit', 'أدفع التأمين وحدي'), t('We share the deposit', 'نتقاسم التأمين')]
 function change(updates, remember = true) {
   const next = { ...s, ...updates }
+  setDateContext(next.start || getDateContext())
   const comparison = phone() ? purchase(next) : simulate(next)
   if (remember) undo.push(s)
   s = next
@@ -613,6 +622,11 @@ for (const breakpoint of [compactNav, narrow]) {
   })
 }
 function render(graphFocus = false) {
+  setDateContext(
+    demo
+      ? DEMO_START
+      : staged?.s?.start || s?.start || (setup ? PERSONAL_START : DEMO_START)
+  )
   const active = document.activeElement?.dataset.act
   root.classList.toggle('showDemo', !!(demo || setup))
   if (demo) {
@@ -736,7 +750,7 @@ function continueGuidance() {
       if (!amount) throw Error('amount')
       guided.fields[guided.focus] = decimal(amount)
     } else {
-      const index = indexOfDay(value)
+      const index = indexOfDay(value, s?.start || getDateContext())
       if (!validDate(value) || index < 0 || index >= 365) throw Error('date')
       guided.fields.date = value
     }
@@ -763,7 +777,8 @@ async function review(id) {
     if (id.startsWith('read')) {
       n.raw = $('#note').value
       const days = home ? 365 : s.days
-      let read = localRead(n.raw, days)
+      const start = s.start || getDateContext()
+      let read = localRead(n.raw, days, start)
       if (home && read.intent === 'friends') read = { reason: 'booking' }
       if (
         phone() &&
@@ -772,7 +787,7 @@ async function review(id) {
       )
         read = { reason: 'unsupported' }
       if (home && !['currency', 'private', 'receipt'].includes(read.reason)) {
-        const guided = guidedDraft(n.raw, days)
+        const guided = guidedDraft(n.raw, days, start)
         if (guided && (guided.kind === 'goal' || read.reason)) {
           presentGuidance(guided)
           return
@@ -792,7 +807,7 @@ async function review(id) {
           signal
         )
         if (n !== note || n.rev !== revision) return
-        read = validateRead(data.read, n.raw, days)
+        read = validateRead(data.read, n.raw, days, start)
         mode = 'live'
       }
       if (read.reason) n.error = read.reason
@@ -800,7 +815,7 @@ async function review(id) {
         const updates = home
           ? plan.previewNote(s, read)
           : phone()
-            ? { price: fils(read.amount), buy: indexOfDay(read.date) }
+            ? { price: fils(read.amount), buy: indexOfDay(read.date, start) }
             : changesFor(s, read)
         if (!home && phone()) preparePurchase({ ...s, ...updates })
         else if (!home) prepare({ ...s, ...updates })
@@ -858,7 +873,7 @@ async function review(id) {
           ? result.front.lowest.day
           : n.read.intent === 'friends'
             ? 4
-            : indexOfDay(n.read.date)
+            : indexOfDay(n.read.date, s.start || getDateContext())
         revision++
         notice = { live, quote: n.read.quote }
       }
@@ -991,7 +1006,12 @@ async function runDecisionAgent(stage) {
   moveSetup()
   try {
     if (stage === 'read') {
-      const a = await interpret(question, b ? 'company' : 'personal', signal)
+      const a = await interpret(
+        question,
+        b ? 'company' : 'personal',
+        signal,
+        s?.start || PERSONAL_START
+      )
       if (signal.aborted || setup !== state) return
       if (b) openAgentDraft(b, a)
       else state.agent = a
@@ -1246,7 +1266,9 @@ function setupChoice(id) {
   }
   if (id === 'generate' || id === 'manualSetup' || id.startsWith('story-')) {
     const kind = id === 'generate' ? 'student' : id === 'manualSetup' ? 'manual' : id.slice(6)
-    setup.draft = setup.drafts[kind] ??= setupDraft(kind)
+    const start = id === 'generate' ? DEMO_START : setup.draft?.start || PERSONAL_START
+    const fixedDemo = id === 'generate' || setup.draft?.fixedDemo === true
+    setup.draft = setup.drafts[kind] ??= setupDraft(kind, start, fixedDemo)
     setup.step = 1
     if (id.startsWith('story-')) {
       render()
@@ -1268,7 +1290,11 @@ function setupChoice(id) {
   } else if (id === 'goOverview') {
     setup = null
   } else if (id.startsWith('suggest-')) {
-    setup.text = personalIdeas(setup.draft?.id)[+id.slice(8)][2]
+    setup.text = personalIdeas(
+      setup.draft?.id,
+      s?.start || PERSONAL_START,
+      s?.rules?.find((rule) => rule.value > 0)?.day || 25
+    )[+id.slice(8)][2]
     $('#firstDecision').value = setup.text
     $('#firstDecision').focus()
     return
@@ -1797,9 +1823,9 @@ box.addEventListener('change', async (e) => {
     token = ++dialogRevision
   if (!input.files[0]) return
   try {
-    const data = await readCSV(input.files[0])
+    const data = await readCSV(input.files[0], PERSONAL_START)
     if (token !== dialogRevision || !input.isConnected || !box.open) return
-    staged = { rows: data, s: fromHistory(data) }
+    staged = { rows: data, s: fromHistory(data, undefined, PERSONAL_START) }
     modal = 'upload'
     render()
     box.scrollTop = 0

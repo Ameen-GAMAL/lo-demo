@@ -1,5 +1,4 @@
 import {
-  START,
   check,
   within,
   decimal,
@@ -9,6 +8,8 @@ import {
   indexOfDay,
   normalize,
   validDate,
+  getDateContext,
+  PERSONAL_START,
 } from './core.js'
 import { t, digits, esc, dayName, pretty, btn, icon, cash } from './ui.js'
 import { labels, source } from './copy.js'
@@ -30,8 +31,8 @@ export function fileError(err) {
       'استخدم ثلاث خانات ووصف بسيط بدون فواصل أو علامات اقتباس.'
     ),
     historyDate: t(
-      'Use a valid ISO date from the opening through 2026-12-13.',
-      'استخدم تاريخ صحيح من تاريخ البداية إلى 2026-12-13.'
+      `Use a valid ISO date from the opening through ${dateAt(-1, PERSONAL_START)}.`,
+      `استخدم تاريخًا صحيحًا من تاريخ البداية إلى ${dateAt(-1, PERSONAL_START)}.`
     ),
     utf: t('Save as UTF-8.', 'احفظ الملف بصيغة UTF-8.'),
     fileAccess: t(
@@ -63,7 +64,7 @@ function downloads() {
 }
 export function importPanel() {
   return `<p>${t('Fictional data only. Your file stays in this tab. Never use a real statement.', 'بيانات افتراضية فقط. الملف يبقى في هالصفحة. لا تستخدم كشف حقيقي.')}</p>
- <small>${t('UTF-8 CSV · up to 100 KB and 200 rows. Start with Opening. Use ISO dates before 14 Dec 2026, plain labels and signed KD. No quoted commas.', 'ملف CSV بترميز UTF-8 بحد أقصى 100 كيلوبايت و200 صف. ابدأ بصف Opening وتواريخ قبل 14 ديسمبر 2026 ووصف بسيط ومبلغ بالدينار مع الإشارة. بدون فواصل داخل الوصف.')}</small>
+  <small>${t(`UTF-8 CSV · up to 100 KB and 200 rows. Start with Opening. Use ISO dates before ${PERSONAL_START}, plain labels and signed KD. No quoted commas.`, `ملف CSV بترميز UTF-8 بحد أقصى 100 كيلوبايت و200 صف. ابدأ بصف Opening وتواريخ قبل ${PERSONAL_START} ووصف بسيط ومبلغ بالدينار مع الإشارة. بدون فواصل داخل الوصف.`)}</small>
  <code dir="ltr">date,label,amount_kd<br>2026-09-01,Opening,110.000</code>
  <label>${t('Select a fictional CSV', 'اختر ملف افتراضي')}<input id="csv" type="file" accept=".csv,text/csv"></label>
  <div id="fileError" role="alert" class="amber"></div>${downloads()}`
@@ -76,7 +77,7 @@ export function field(name, title, value, type = 'text', attrs = '') {
   return `<label>${title}<input name="${name}" type="${type}" value="${esc(value)}" dir="ltr" ${type === 'text' ? 'inputmode="decimal"' : ''} ${attrs}></label>`
 }
 export const dateField = (n, label, v) =>
-  field(n, label, v, 'date', `min="${START}" max="${dateAt(364)}"`)
+  field(n, label, v, 'date', `min="${getDateContext()}" max="${dateAt(364)}"`)
 export const amt = (n, label, v) => field(n, label, v == null ? '' : digits(decimal(v)))
 const select = (name, title, items, active) =>
   `<label>${title}<select name="${name}">${items.map(([value, label]) => `<option value="${value}" ${value === active ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`
@@ -84,10 +85,14 @@ const tick = (name, title, on) =>
   `<label class="tick"><input type="checkbox" name="${name}" ${on ? 'checked' : ''}>${title}</label>`
 const datesHint = (day, from, until, move) => {
   try {
-    const dates = occurrences({ day, from, until, clamp: true }, START, 445)
+    const start = getDateContext()
+    const dates = occurrences({ day, from, until, clamp: true }, start, 445)
     check(dates.length, 'date')
     if (move) {
-      check(validDate(move) && move > dates[0] && move <= dateAt(364) && !dates.includes(move), 'date')
+      check(
+        validDate(move) && move > dates[0] && move <= dateAt(364, start) && !dates.includes(move),
+        'date'
+      )
       dates[0] = move
       dates.sort()
     }
@@ -123,15 +128,15 @@ function ruleEditor(r, i, rows, configured) {
      : ''
  }
  <div class="pair">${amt(id + 'value', positive ? t('Monthly income', 'دخل شهري') : t('Monthly cost', 'تكلفة شهرية'), unconfirmed ? null : Math.abs(r.value))}${field(id + 'day', t('Repeat day', 'يوم التكرار'), digits(r.day))}</div>
- <div class="pair">${dateField(id + 'from', t('Start on or after', 'البداية من'), r.from || START)}
+  <div class="pair">${dateField(id + 'from', t('Start on or after', 'البداية من'), r.from || getDateContext())}
  ${positive ? dateField(id + 'to', t('Move first receipt to', 'تأجيل الدفعة الأولى إلى'), r.move?.to || '') : dateField(id + 'until', t('End date (optional)', 'تاريخ النهاية (اختياري)'), r.until || '')}</div>
- <small class="hint">${datesHint(r.day, r.from || START)}</small>
+  <small class="hint">${datesHint(r.day, r.from || getDateContext())}</small>
  ${tick(id + 'skip', t('Omit this rule', 'استبعاد التكرار'), !unconfirmed && !r.value)}
  </article>`
 }
 export function editor(s, rows, configured, upload = false, home = false) {
   return `<form id="terms" novalidate>
- <div class="tag">${t('Fictional · Amounts in KD · 14 Dec 2026', 'افتراضي · المبالغ بالدينار · 14 ديسمبر 2026')}</div>
+ <div class="tag">${t(`Fictional · Amounts in KD · ${pretty(dateAt(0), true)}`, `افتراضي · المبالغ بالدينار · ${pretty(dateAt(0), true)}`)}</div>
  ${evidence(rows)}
  <div class="pair">${amt('opening', t('Available cash', 'النقد المتاح'), s.opening)}${amt('reserve', t('Minimum reserve', 'أدنى احتياطي'), s.reserve)}</div>
  <h3>${t('Monthly assumptions', 'الافتراضات الشهرية')}</h3>
@@ -148,8 +153,8 @@ export function editor(s, rows, configured, upload = false, home = false) {
    'cost'
  )}
  <div class="pair">${amt('addvalue', t('Amount', 'المبلغ'))}${field('addday', t('Repeat day', 'يوم التكرار'), 18)}</div>
- ${dateField('addfrom', t('Start on or after', 'البداية من'), START)}
- <small class="hint">${datesHint(18, START)}</small></details>
+  ${dateField('addfrom', t('Start on or after', 'البداية من'), getDateContext())}
+  <small class="hint">${datesHint(18, getDateContext())}</small></details>
  <details class="rule" ${s.expenses.length ? 'open' : ''}><summary>${t('One-time expenses', 'مصاريف لمرة واحدة')} (${digits(s.expenses.length)})</summary>
  ${s.expenses.map((e, i) => tick('remove' + i, t('Remove', 'حذف') + ' · ' + pretty(dateAt(e.day), true) + ' · ' + cash(e.amount), false)).join('')}
  <div class="pair">${amt('expense', t('New expense', 'مصروف جديد'))}${dateField('expenseDate', t('Date', 'التاريخ'), dateAt(3))}</div></details>
@@ -198,7 +203,7 @@ export function readEditor(form, s) {
     const day = Number(rawDay),
       from = f.get(id + 'from')
     within(day, 1, 31)
-    check(validDate(from) && from >= START && from <= dateAt(364), 'date')
+    check(validDate(from) && from >= getDateContext() && from <= dateAt(364), 'date')
     const amount = value(id + 'value')
     const r = {
       ...old,
@@ -211,7 +216,7 @@ export function readEditor(form, s) {
       move: null,
       until: f.get(id + 'until') || null,
     }
-    const dates = amount ? occurrences(r) : []
+    const dates = amount ? occurrences(r, getDateContext()) : []
     check(!amount || dates.length, 'date')
     const to = f.get(id + 'to')
     if (to && amount) r.move = { date: dates[0], to }
@@ -232,7 +237,7 @@ export function readEditor(form, s) {
     rules.push(rule('add', { id: 'add' + rules.length, key: f.get('kind') }, f.get('kind') === 'income'))
   const expenses = s.expenses.filter((_, i) => !f.has('remove' + i))
   if (f.get('expense'))
-    expenses.push({ amount: value('expense'), day: indexOfDay(f.get('expenseDate')) })
+    expenses.push({ amount: value('expense'), day: indexOfDay(f.get('expenseDate'), getDateContext()) })
   return {
     ...s,
     opening:

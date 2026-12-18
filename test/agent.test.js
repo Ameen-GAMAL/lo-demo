@@ -4,6 +4,7 @@ import { agentRequest } from '../agentApi.js'
 import { inspectBudget } from '../key-check.js'
 import { localRead, draftWeekday } from '../public/intent.js'
 import { guidedDraft } from '../public/decisionAgent.js'
+import { dateAt, setDateContext, START } from '../public/core.js'
 const parse = (track, note) =>
   agentRequest('/api/agent-read', { track, note, revision: 3, language: 'en' })
 const ask = {
@@ -24,6 +25,17 @@ test('agent only extracts facts the user supplied', () => {
   assert.throws(() => parse('company', 'password 123456'))
   assert.throws(() => parse('company', 'Hire ٨٠ engineers').validate(ask))
   assert.throws(() => parse('personal', 'Hire ٨ engineers').validate(ask))
+})
+test('weekday references use the next matching day in a rolling calendar', () => {
+  const start = '2027-03-05'
+  setDateContext(start)
+  try {
+    const expected = dateAt(6, start)
+    assert.equal(draftWeekday('Buy a laptop for KD 150 on Thursday', start), expected)
+    assert.equal(localRead('Buy a laptop for KD 150 on Thursday', 365, start).date, expected)
+  } finally {
+    setDateContext(START)
+  }
 })
 test('personal interpretation grounds the weekday and amount', () => {
   const result = parse('personal', 'Can I spend KD 150 on Thursday?').validate({

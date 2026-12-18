@@ -1,4 +1,13 @@
-import { START, check, dateAt, decimal, fils, normalize, within } from './core.js'
+import {
+  DEMO_START,
+  PERSONAL_START,
+  check,
+  dateAt,
+  decimal,
+  fils,
+  normalize,
+  within,
+} from './core.js'
 import { fromHistory, parseCSV } from './history.js'
 import { presets } from './examples.js'
 import { project } from './planning.js'
@@ -6,19 +15,19 @@ import { t } from './ui.js'
 import { examples } from './review.js'
 
 // Each suggestion is an editable question, never a posted transaction.
-export function personalIdeas(id) {
-  const [laptop, monthly, , delay] = examples(false, true)
+export function personalIdeas(id, start = PERSONAL_START, incomeDay = 25) {
+  const [laptop, monthly, , delay] = examples(false, true, start, incomeDay)
   if (id === 'salary')
     return [
       [
         t('Phone', 'هاتف'),
         'phone',
-        t('Buy a phone for KD 360 on Thursday', 'الخميس بشتري هاتف بـ 360 د.ك'),
+        t(`Buy a phone for KD 360 on ${dateAt(3, start)}`, `بشتري هاتف بـ 360 د.ك بتاريخ ${dateAt(3, start)}`),
       ],
       [
         t('Gym membership', 'اشتراك نادي'),
         'calendar',
-        t('Monthly gym cost KD 35 from 2026-12-18', 'مصروف شهري للنادي 35 د.ك من 2026-12-18'),
+        t(`Monthly gym cost KD 35 from ${dateAt(0, start)}`, `مصروف شهري للنادي 35 د.ك من ${dateAt(0, start)}`),
       ],
       [t('Late salary', 'تأخر الراتب'), 'clock', delay],
     ]
@@ -27,13 +36,13 @@ export function personalIdeas(id) {
       [
         t('Equipment', 'معدات'),
         'laptop',
-        t('Buy equipment for KD 300 on Thursday', 'الخميس بشتري معدات بـ 300 د.ك'),
+        t(`Buy equipment for KD 300 on ${dateAt(3, start)}`, `بشتري معدات بـ 300 د.ك بتاريخ ${dateAt(3, start)}`),
       ],
       [t('Late invoice', 'تأخر التحصيل'), 'clock', delay],
       [
         t('Software', 'برامج'),
         'file',
-        t('Monthly software cost KD 20 from 2026-12-18', 'مصروف شهري للبرامج 20 د.ك من 2026-12-18'),
+        t(`Monthly software cost KD 20 from ${dateAt(0, start)}`, `مصروف شهري للبرامج 20 د.ك من ${dateAt(0, start)}`),
       ],
     ]
   return [
@@ -41,7 +50,7 @@ export function personalIdeas(id) {
     [
       t('Headphones', 'سماعات'),
       'headphones',
-      t('Buy headphones for KD 90 on Friday', 'الجمعة بشتري سماعات بـ 90 د.ك'),
+      t(`Buy headphones for KD 90 on ${dateAt(3, start)}`, `بشتري سماعات بـ 90 د.ك بتاريخ ${dateAt(3, start)}`),
     ],
     [t('Monthly bill', 'فاتورة شهرية'), 'calendar', monthly],
   ]
@@ -68,39 +77,72 @@ export const stories = () => ({
   },
 })
 
-function historyFor(id) {
-  if (id === 'student') return parseCSV(presets.mariam)
+function historyFor(id, start = PERSONAL_START, fixedDemo = false) {
+  if (fixedDemo && id === 'student') return parseCSV(presets.mariam, DEMO_START)
+  if (fixedDemo) {
+    const [initial, cost, income, bill, pay] =
+      id === 'salary'
+        ? [340, 300, [400, 400, 400], 'Rent', 'Salary']
+        : [230, 85, [140, 90, 200], 'Studio rent', 'Client payment']
+    const lines = ['date,label,amount_kd', '2026-09-01,Opening,' + initial]
+    income.forEach((amount, i) => {
+      const month = '2026-' + String(i + 9).padStart(2, '0')
+      lines.push(`${month}-18,${bill},-${cost}`, `${month}-25,${pay},${amount}`)
+    })
+    return parseCSV(lines.join('\n'), DEMO_START)
+  }
   const [initial, cost, income, bill, pay] =
-    id === 'salary'
+    id === 'student'
+      ? [110, 100, [120, 145, 155], 'Course', 'Top-up']
+      : id === 'salary'
       ? [340, 300, [400, 400, 400], 'Rent', 'Salary']
       : [230, 85, [140, 90, 200], 'Studio rent', 'Client payment']
-  const lines = ['date,label,amount_kd', '2026-09-01,Opening,' + initial]
+  const monthDate = (offset, day) => {
+    const today = new Date(`${start}T00:00:00Z`)
+    return new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + offset, day))
+      .toISOString()
+      .slice(0, 10)
+  }
+  const lines = ['date,label,amount_kd', `${monthDate(-3, 1)},Opening,${initial}`]
   income.forEach((amount, i) => {
-    const month = '2026-' + String(i + 9).padStart(2, '0')
-    lines.push(`${month}-18,${bill},-${cost}`, `${month}-25,${pay},${amount}`)
+    const offset = i - 3
+    lines.push(
+      `${monthDate(offset, 18)},${bill},-${cost}`,
+      `${monthDate(offset, 25)},${pay},${amount}`
+    )
   })
-  return parseCSV(lines.join('\n'))
+  return parseCSV(lines.join('\n'), start)
 }
 
 // Past transactions stay intact when a visitor changes a future estimate.
-export function setupDraft(id) {
+export function setupDraft(id, start = PERSONAL_START, fixedDemo = false) {
   if (id === 'manual')
-    return { id, fields: { balance: '', reserve: '', bill: '', pay: '', billDay: '18', payDay: '25' } }
-  const rows = historyFor(id)
+    return {
+      id,
+      start,
+      fields: { balance: '', reserve: '', bill: '', pay: '', billDay: '18', payDay: '25' },
+    }
+  const rows = historyFor(id, start, fixedDemo)
   const income = rows.filter((e) => e.value > 0 && e.norm !== 'opening')
   const fields = {
     reserve: String(stories()[id].reserve),
     bill: decimal(-rows[1].value),
     pay: decimal(Math.min(...income.map((e) => e.value))),
   }
-  return { id, rows, fields }
+  return { id, rows, start, fixedDemo, fields }
 }
 
-export function buildTwin({ id, fields, rows }) {
+export function buildTwin({ id, fields, rows, start = PERSONAL_START }) {
   const manual = id === 'manual'
   if (manual)
-    rows = parseCSV('date,label,amount_kd\n' + dateAt(-1) + ',Opening,' + decimal(fils(fields.balance)))
-  const s = fromHistory(rows)
+    rows = parseCSV(
+      'date,label,amount_kd\n' +
+        dateAt(-1, start) +
+        ',Opening,' +
+        decimal(fils(fields.balance)),
+      start
+    )
+  const s = fromHistory(rows, undefined, start)
   s.reserve = fils(fields.reserve.trim() || '0')
   for (const name of ['bill', 'pay']) {
     const positive = name === 'pay'
@@ -115,7 +157,7 @@ export function buildTwin({ id, fields, rows }) {
         id: name,
         key: positive ? 'income' : 'cost',
         day,
-        from: START,
+          from: start,
         positive,
         clamp: true,
         value: positive ? amount : -amount,

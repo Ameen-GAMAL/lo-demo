@@ -1,11 +1,19 @@
 import { ar, t, groupedCash as cash, btn, esc, icon, pretty } from './ui.js'
 import { baseKeys, companySeed, validateCompany, companyBaseline } from './company.js'
 import { project } from './planning.js'
-import { fils, normalize, sensitive, validDate, indexOfDay } from './core.js'
+import {
+  fils,
+  normalize,
+  sensitive,
+  validDate,
+  indexOfDay,
+  PERSONAL_START,
+  dateAt,
+} from './core.js'
 import { setupDraft, buildTwin, personalIdeas } from './twinSetup.js'
 
 const key = 'lo.profiles.v1'
-function cleanGoals(value) {
+function cleanGoals(value, start = PERSONAL_START) {
   return Array.isArray(value)
     ? value
         .slice(0, 20)
@@ -15,8 +23,8 @@ function cleanGoals(value) {
               typeof goal.target === 'string' &&
               fils(goal.target) > 0 &&
               validDate(goal.deadline) &&
-              indexOfDay(goal.deadline) >= 0 &&
-              indexOfDay(goal.deadline) <= 364
+              indexOfDay(goal.deadline, start) >= 0 &&
+              indexOfDay(goal.deadline, start) <= 364
             )
           } catch {
             return false
@@ -25,7 +33,7 @@ function cleanGoals(value) {
         .map((goal) => ({ target: normalize(goal.target), deadline: goal.deadline }))
     : []
 }
-export function normalizeProfiles(raw) {
+export function normalizeProfiles(raw, start = PERSONAL_START) {
   const profiles = {}
   try {
     for (const track of ['personal', 'company']) {
@@ -46,16 +54,16 @@ export function normalizeProfiles(raw) {
           validateCompany({ ...companySeed, ...clean.base }, 'hire')
         } else {
           if (!['manual', 'student', 'salary', 'freelance'].includes(p.id)) continue
-          const d = setupDraft(p.id)
+           const d = setupDraft(p.id, start)
           for (const k of Object.keys(d.fields)) {
             if (typeof p.fields[k] !== 'string' || !/^[0-9.]{0,30}$/.test(normalize(p.fields[k])))
               throw Error()
             d.fields[k] = p.fields[k]
           }
-          buildTwin(d)
+           buildTwin(d, start)
           Object.assign(clean, { id: d.id, fields: d.fields })
         }
-        clean.goals = cleanGoals(p.goals)
+         clean.goals = cleanGoals(p.goals, start)
         profiles[track] = clean
       } catch {}
     }
@@ -73,9 +81,9 @@ export function normalizeProfiles(raw) {
 }
 export function loadProfiles() {
   try {
-    return normalizeProfiles(JSON.parse(localStorage.getItem(key)))
+    return normalizeProfiles(JSON.parse(localStorage.getItem(key)), PERSONAL_START)
   } catch {
-    return normalizeProfiles({})
+    return normalizeProfiles({}, PERSONAL_START)
   }
 }
 export function persist(profiles) {
@@ -161,7 +169,7 @@ export function profileHome(profiles) {
   const p = profiles[profiles.active],
     biz = p.track === 'company',
     other = biz ? 'personal' : 'company'
-  const x = biz ? p.base : buildTwin(restoreDraft(p)).s
+   const x = biz ? p.base : buildTwin(restoreDraft(p), PERSONAL_START).s
   const run = biz ? companyBaseline(x) : project(x).before
   const choices = biz
     ? [
@@ -169,7 +177,7 @@ export function profileHome(profiles) {
         [t('Software contract', 'عقد برمجيات'), 'file'],
         [t('Open a branch', 'افتتاح فرع'), 'house'],
       ]
-    : personalIdeas(p.id)
+    : personalIdeas(p.id, PERSONAL_START, x.rules.find((rule) => rule.value > 0)?.day || 25)
   const status = run.gap
     ? t('Cash shortfall', 'عجز نقدي')
     : run.feasible
@@ -183,7 +191,7 @@ export function profileHome(profiles) {
     : t(`${cash(delta)} below reserve`, `${cash(delta)} تحت الاحتياطي`)
   return `<main class="loHome">
     <div class="loTitle"><div>
-    <div class="quickEyebrow">${icon(biz ? 'bank' : 'wallet')}${biz ? t('Company · January 2027', 'الشركة · يناير 2027') : t('Personal · 30 days from 14 Dec 2026', 'شخصي · 30 يومًا من 14 ديسمبر 2026')}</div>
+     <div class="quickEyebrow">${icon(biz ? 'bank' : 'wallet')}${biz ? t('Company · January 2027', 'الشركة · يناير 2027') : t(`Personal · 30 days from ${pretty(dateAt(0, PERSONAL_START), true)}`, `شخصي · 30 يومًا من ${pretty(dateAt(0, PERSONAL_START), true)}`)}</div>
     <h1><bdi>${esc(p.name)}</bdi></h1></div>
     <div class="loActions">${profiles[other] ? btn('switchSaved', biz ? t('Personal profile', 'الملف الشخصي') : t('Company profile', 'ملف الشركة'), 'twin', 'border') : ''}${btn('editSaved', t('Edit setup', 'تعديل الإعدادات'), 'sliders', 'border')}</div></div>
     <div class="loPanels">

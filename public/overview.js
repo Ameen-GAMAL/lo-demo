@@ -1,6 +1,16 @@
 import { project, laterPurchase, savingsGoalPlan, stress } from './planning.js'
 import { t, btn, icon, kd, esc, cash, pretty, digits, pressed } from './ui.js'
-import { dateAt, decimal, fils, indexOfDay, occurrences, WINDOWS, isIncomeRule } from './core.js'
+import {
+  dateAt,
+  decimal,
+  fils,
+  indexOfDay,
+  occurrences,
+  WINDOWS,
+  isIncomeRule,
+  setDateContext,
+  getDateContext,
+} from './core.js'
 import { labels, source } from './copy.js'
 import { draw } from './chart.js'
 import { sampleName } from './quick.js'
@@ -85,6 +95,7 @@ export function workspace() {
     type,
     result
   function update(s) {
+    setDateContext(s.start || getDateContext())
     result = project(s, items, days)
     day = Math.min(day, days - 1)
   }
@@ -159,6 +170,7 @@ export function workspace() {
     commit(proposal(s, item, index))
   }
   function proposal(s, item, i = -1) {
+    setDateContext(s.start || getDateContext())
     const next = items.slice()
     const at = i < 0 ? next.length : i
     next[at] = item

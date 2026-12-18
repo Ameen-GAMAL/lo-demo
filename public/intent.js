@@ -9,6 +9,7 @@ import {
   within,
   occurrences,
   isIncomeRule,
+  getDateContext,
 } from './core.js'
 export const fields = ['intent', 'quote', 'count', 'date', 'amount', 'day', 'reason']
 export const intents = ['friends', 'expense', 'cost', 'income', 'delay', 'clarify']
@@ -83,7 +84,8 @@ function guard(q) {
     return 'amount'
 }
 // Only complete a missing review field when a single weekday is unambiguous.
-export function draftWeekday(note) {
+const weekdayIndex = (date) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7
+export function draftWeekday(note, start = getDateContext()) {
   const q = cleanNote(note).replace(/[?؟]$/, '')
   if (
     /\d{4}-|next|last|week|tomorrow|today|الأسبوع|الاسبوع|القادم|الجاي|اللي فات|الماضي|بكرة|اليوم|بدل|أو|\bor\b/.test(
@@ -92,9 +94,11 @@ export function draftWeekday(note) {
   )
     return ''
   const matches = weekdays.flatMap((re, day) => (re.test(q) ? [day] : []))
-  return matches.length === 1 ? dateAt(matches[0]) : ''
+  if (matches.length !== 1) return ''
+  const offset = (matches[0] - weekdayIndex(start) + 7) % 7
+  return dateAt(offset, start)
 }
-function inspect(q, days) {
+function inspect(q, days, start = getDateContext()) {
   // A direct affordability question is a simulation request. Still run every
   // ambiguity, currency, privacy and date check on the purchase itself.
   if (/^(?:can i (?:afford to )?buy |(?:هل )?(?:أقدر|اقدر) (?:أشتري|اشتري) )/.test(q))
@@ -115,7 +119,12 @@ function inspect(q, days) {
   )
     return ask('multiple')
   if (dates.length && !validDate(dates[0])) return ask('date')
-  const day = dates.length ? indexOfDay(dates[0]) : words.at(-1)
+  const requestedWeekday = words.at(-1)
+  const day = dates.length
+    ? indexOfDay(dates[0], start)
+    : requestedWeekday === undefined
+      ? undefined
+      : (requestedWeekday - weekdayIndex(start) + 7) % 7
   if (
     day === undefined ||
     day < 0 ||
@@ -123,7 +132,7 @@ function inspect(q, days) {
     /next week|next (?:mon|tue|wed|thu|fri|sat|sun)|الأسبوع الياي|القادم/.test(q)
   )
     return ask('date')
-  const date = dateAt(day)
+  const date = dateAt(day, start)
   const plain = q.replace(/\d{4}-\d\d-\d\d/g, '')
   const amounts = plain.match(/\d+(?:\.\d+)?/g) || []
   if (
@@ -252,11 +261,11 @@ function inspect(q, days) {
     return ask('multiple')
   return { ...blank, intent: 'friends', date, count }
 }
-export function localRead(note, days = 7) {
-  const result = inspect(cleanNote(note), days)
+export function localRead(note, days = 7, start = getDateContext()) {
+  const result = inspect(cleanNote(note), days, start)
   return result.reason ? result : { ...result, quote: note }
 }
-export function validateRead(result, note, days) {
+export function validateRead(result, note, days, start = getDateContext()) {
   check(
     result &&
       typeof result === 'object' &&
@@ -276,7 +285,7 @@ export function validateRead(result, note, days) {
     typeof result.quote === 'string' && result.quote.trim() && note.includes(result.quote),
     'evidence'
   )
-  const independent = localRead(note, days)
+  const independent = localRead(note, days, start)
   check(!independent.reason, 'unclear')
   for (const k of fields.filter((k) => k !== 'quote')) {
     if (k === 'amount' && independent.amount !== null) {
@@ -293,7 +302,7 @@ export function validateRead(result, note, days) {
     } else check(independent[k] === result[k], 'evidence')
   }
   const excerpt = normalize(result.quote).toLowerCase()
-  check(excerpt.includes(result.date) || weekdays[indexOfDay(result.date)]?.test(excerpt), 'evidence')
+  check(excerpt.includes(result.date) || weekdays[weekdayIndex(result.date)]?.test(excerpt), 'evidence')
   if (result.intent === 'friends') {
     const claim = excerpt.replace(/\d{4}-\d\d-\d\d/g, '')
     check(
@@ -305,7 +314,8 @@ export function validateRead(result, note, days) {
 }
 export function changesFor(s, read) {
   const { intent, date, day, count, amount } = read
-  const index = indexOfDay(date)
+  const start = s.start || getDateContext()
+  const index = indexOfDay(date, start)
   within(index, 0, s.days - 1)
   if (intent === 'friends') return { late: count, lateDay: count ? index : s.lateDay }
   if (intent === 'expense') return { expenses: [...s.expenses, { amount: fils(amount), day: index }] }
@@ -325,11 +335,11 @@ export function changesFor(s, read) {
     check(incomes.length === 1, 'unclear')
     const r = incomes[0]
     if (intent === 'delay') {
-      const first = occurrences(r)[0]
+      const first = occurrences(r, start)[0]
       check(first && date > first && r.value > 0, 'date')
       r.move = { date: first, to: date }
     } else {
-      check(!occurrences(r).some((d) => d < date), 'date')
+      check(!occurrences(r, start).some((d) => d < date), 'date')
       Object.assign(r, {
         value: fils(amount),
         day,

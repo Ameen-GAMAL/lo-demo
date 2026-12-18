@@ -1,5 +1,5 @@
 import { check, validDate, fils, sensitive, START, base } from './core.js'
-export function parseCSV(raw) {
+export function parseCSV(raw, start = START) {
   check(typeof raw === 'string' && new TextEncoder().encode(raw).length <= 100000, 'size')
   const lines = raw
     .replace(/^\uFEFF/, '')
@@ -22,7 +22,7 @@ export function parseCSV(raw) {
         'format',
         row
       )
-      check(validDate(date) && date < START, 'historyDate', row)
+      check(validDate(date) && date < start, 'historyDate', row)
       const label = name.trim(),
         norm = label.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ')
       check(!sensitive(name), 'private', row)
@@ -43,7 +43,7 @@ export function parseCSV(raw) {
       return entry
     })
 }
-export async function readCSV(file) {
+export async function readCSV(file, start = START) {
   check(file && file.size <= 100000, 'size')
   let buffer
   try {
@@ -57,7 +57,7 @@ export async function readCSV(file) {
   } catch {
     check(false, 'utf')
   }
-  return parseCSV(text)
+  return parseCSV(text, start)
 }
 export const total = (rows) => rows.reduce((sum, e) => sum + e.value, 0)
 const month = (d) => 12 * Number(d.slice(0, 4)) + Number(d.slice(5, 7))
@@ -105,11 +105,11 @@ export function infer(rows, from = START) {
   }
   return rules
 }
-export function fromHistory(rows, profile) {
-  const rules = infer(rows)
+export function fromHistory(rows, profile, start = START) {
+  const rules = infer(rows, start)
   if (profile === 'mariam' || profile === 'faisal') {
     const income = rules.find((r) => r.key === 'income')
     Object.assign(income, { value: profile === 'mariam' ? 120000 : 60000, source: 'preset' })
   }
-  return { ...base(total(rows)), rules }
+  return { ...base(total(rows), start), rules }
 }

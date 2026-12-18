@@ -1,4 +1,4 @@
-import { dateAt } from './core.js'
+import { dateAt, DEMO_START } from './core.js'
 import { project } from './planning.js'
 import { fromHistory, parseCSV } from './history.js'
 import { presets } from './examples.js'
@@ -15,7 +15,7 @@ export const sampleName = (key) => goods[key][1]()
 
 // The demo always uses its own sample, including when replayed from an edited overview.
 export function example(key) {
-  const sample = fromHistory(parseCSV(presets.mariam), 'mariam')
+  const sample = fromHistory(parseCSV(presets.mariam, DEMO_START), 'mariam', DEMO_START)
   const item = {
     type: 'cost',
     kind: 'cost',
@@ -23,13 +23,13 @@ export function example(key) {
     name: key,
     sample: key,
     amount: goods[key][0],
-    date: dateAt(3),
+    date: dateAt(3, DEMO_START),
   }
   const { before, after: early } = project(sample, [item])
   const events = before.days.flatMap((d) => d.events)
   const fee = events.find((e) => e.value < 0)
   const income = events.find((e) => e.value > 0)
-  const laterItem = { ...item, date: dateAt(income.day + 1) }
+  const laterItem = { ...item, date: dateAt(income.day + 1, DEMO_START) }
   const { after: late } = project(sample, [laterItem])
   return { sample, item, early, late, laterItem, fee, income }
 }

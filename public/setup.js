@@ -1,6 +1,6 @@
 import { profileHome, profileForm } from './profiles.js'
 import { agentNotice, askLabel, loading, personalReview } from './decisionAgent.js'
-import { normalize } from './core.js'
+import { normalize, dateAt, PERSONAL_START } from './core.js'
 import { fromHistory } from './history.js'
 import { stories, personalIdeas } from './twinSetup.js'
 export { setupDraft, buildTwin } from './twinSetup.js'
@@ -48,11 +48,23 @@ function welcome(cloud = {}) {
   </main>`
 }
 
-function past({ id, rows }, balance) {
+function past({ id, rows, start = PERSONAL_START }, balance) {
   const { bill, pay } = stories()[id]
   let running = rows[0].value
+  const monthLabel = (date) =>
+    new Intl.DateTimeFormat(t('en-GB', 'ar-KW-u-nu-latn'), {
+      month: 'short',
+      timeZone: 'UTC',
+    }).format(new Date(date))
+  const history = []
+  for (let i = 1; i < rows.length; i += 2) {
+    const fee = rows[i],
+      income = rows[i + 1]
+    history.push({ fee, income, month: monthLabel(fee.date) })
+  }
+  const lastDate = rows.at(-1).date
   return `<section class="past">
-    <div class="quickEyebrow">${icon('time')}${t('Fictional history · Sep–Nov 2026', 'سجل افتراضي · سبتمبر إلى نوفمبر 2026')}</div>
+    <div class="quickEyebrow">${icon('time')}${t(`Fictional sample history · ${pretty(rows[1].date, true)} – ${pretty(lastDate, true)}`, `سجل افتراضي · ${pretty(rows[1].date, true)} – ${pretty(lastDate, true)}`)}</div>
     <h1>${t('Where did the money go?', 'وين راحت الفلوس؟')}</h1>
     <div class="storyTabs" role="group" aria-label="${t('Choose a history', 'اختر سجلًا')}">
       ${Object.entries(stories())
@@ -60,37 +72,35 @@ function past({ id, rows }, balance) {
         .join('')}
     </div>
     <div class="pastBook">
-    <div class="spread">${t('Balance on 1 Sep', 'الرصيد في 1 سبتمبر')}<b>${cash(running)}</b></div>
+    <div class="spread">${t(`Opening balance · ${pretty(rows[0].date, true)}`, `رصيد البداية · ${pretty(rows[0].date, true)}`)}<b>${cash(running)}</b></div>
     <table><thead><tr><th scope="col">${t('Month', 'الشهر')}</th><th scope="col">${bill}<small>${t('18th', 'يوم 18')}</small></th><th scope="col">${pay}<small>${t('25th', 'يوم 25')}</small></th><th scope="col">${t('Balance', 'الرصيد')}</th></tr></thead>
-    <tbody>${[1, 3, 5]
-      .map((i) => {
-        const fee = rows[i],
-          income = rows[i + 1]
+    <tbody>${history
+      .map(({ fee, income, month }) => {
         running += fee.value + income.value
-        return `<tr><th scope="row">${t(['Sep', 'Oct', 'Nov'][(i - 1) / 2], ['سبتمبر', 'أكتوبر', 'نوفمبر'][(i - 1) / 2])}</th><td>${cash(fee.value)}</td><td>+${cash(income.value)}</td><td><b>${cash(running)}</b></td></tr>`
+        return `<tr><th scope="row">${month}</th><td>${cash(fee.value)}</td><td>+${cash(income.value)}</td><td><b>${cash(running)}</b></td></tr>`
       })
       .join('')}</tbody></table>
-    <div class="spread balanceNow"><span>${t('Available on 14 Dec', 'المتاح في 14 ديسمبر')}</span><strong>${cash(balance)}</strong></div>
+    <div class="spread balanceNow"><span>${t(`Available on ${pretty(dateAt(0, start), true)}`, `المتاح في ${pretty(dateAt(0, start), true)}`)}</span><strong>${cash(balance)}</strong></div>
     </div>
-    <small>${t('No other transactions between 30 Nov and 14 Dec.', 'ما فيه حركات ثانية بين 30 نوفمبر و14 ديسمبر.')}</small>
+    <small>${t(`No other modeled transactions between ${pretty(lastDate, true)} and ${pretty(dateAt(0, start), true)}.`, `ما فيه حركات افتراضية ثانية بين ${pretty(lastDate, true)} و${pretty(dateAt(0, start), true)}.`)}</small>
   </section>`
 }
 
 function setupFields(draft, editing) {
-  const { fields, id, rows } = draft
+  const { fields, id, rows, start = PERSONAL_START } = draft
   const manual = id === 'manual'
   const story = stories()[id]
   const amount = (name, title, placeholder = '') =>
     `<label>${title}<input dir="ltr" name="${name}" inputmode="decimal" autocomplete="off" value="${esc(digits(normalize(fields[name])))}" placeholder="${placeholder}"></label>`
   const recurring = (name, title) =>
     `<div class="setupPair">${amount(name, title, t('Optional', 'اختياري'))}${amount(name + 'Day', t('Day of month', 'يوم الشهر'))}</div>`
-  const balance = manual ? null : fromHistory(rows).opening
+  const balance = manual ? null : fromHistory(rows, undefined, start).opening
   return `<main class="startGrid reviewSetup">
     ${
       manual
         ? `<section class="quickText"><div class="quickEyebrow">${icon('sliders')}${t('Manual setup · KD', 'إعداد يدوي · د.ك')}</div>
     <h1>${t('Start with one number.', 'ابدأ برقم واحد.')}</h1>
-    <p>${t('Enter a fictional balance for 14 December 2026. Add monthly income or a bill if needed.', 'أدخل رصيدًا افتراضيًا ليوم 14 ديسمبر 2026. تقدر تضيف دخلًا أو فاتورة شهرية.')}</p>
+     <p>${t(`Enter a fictional balance for ${pretty(dateAt(0, start), true)}. Add monthly income or a bill if needed.`, `أدخل رصيدًا افتراضيًا ليوم ${pretty(dateAt(0, start), true)}. تقدر تضيف دخلًا أو فاتورة شهرية.`)}</p>
     ${editing ? '' : `<p>${t('Choose Save setup on the next screen to make this your home page.', 'اختر حفظ الإعدادات في الشاشة التالية لتظهر لك صفحتك الشخصية عند العودة.')}</p>`}</section>`
         : past(draft, balance)
     }
@@ -113,7 +123,9 @@ function setupFields(draft, editing) {
 }
 
 function ask(state, s, configured) {
-  const ideas = personalIdeas(state.draft?.id)
+  const start = s.start || PERSONAL_START
+  const incomeDay = s.rules.find((rule) => rule.value > 0)?.day || 25
+  const ideas = personalIdeas(state.draft?.id, start, incomeDay)
   const { before } = project(s)
   const flows = before.days.flatMap((d) => d.events).filter((e) => e.value)
   const sum = (positive) => flows.reduce((a, e) => a + (e.value > 0 === positive ? e.value : 0), 0)
@@ -129,7 +141,7 @@ function ask(state, s, configured) {
       <label class="sr" for="firstDecision">${t('Your financial decision', 'قرارك المالي')}</label>
       <textarea id="firstDecision" dir="auto" rows="2" maxlength="450" required placeholder="${esc(ideas[0][2])}">${esc(state.text || '')}</textarea>
       <div class="decisionPicks">${ideas.map(([title, ic], i) => btn('suggest-' + i, title, ic, 'chip')).join('')}</div>
-      <small>${t('Weekdays refer to 14–20 Dec 2026. Use YYYY-MM-DD for other dates.', 'أيام الأسبوع من 14 إلى 20 ديسمبر 2026. للتواريخ الثانية اكتب السنة ثم الشهر ثم اليوم بالشرطات.')}</small>
+       <small>${t('A weekday means its next occurrence. Use YYYY-MM-DD for an exact date.', 'يوم الأسبوع يعني أقرب موعد قادم. اكتب التاريخ بصيغة YYYY-MM-DD إذا تبي يومًا محددًا.')}</small>
       <small>${agentNotice(configured)}</small>
       ${state.failure ? `<p role="alert" class="amber">${esc(state.failure)}</p>` : ''}
       <div class="setupActions"><button class="primary" type="submit">${configured ? askLabel() : icon('spark') + t('Test my decision', 'جرّب قراري')}</button>
@@ -138,7 +150,7 @@ function ask(state, s, configured) {
     ${btn('goOverview', t('Explore all decisions', 'استكشف كل القرارات') + icon('next'), '', 'link')}
   </section>
   <aside class="quickCard previewBudget">
-    <div class="quickEyebrow">${icon('calendar')}${t('Next 30 days · 14 Dec – 12 Jan', '30 يومًا · 14 ديسمبر إلى 12 يناير')}</div>
+     <div class="quickEyebrow">${icon('calendar')}${t(`Next 30 days · ${pretty(dateAt(0, start), true)} – ${pretty(dateAt(29, start), true)}`, `30 يومًا · ${pretty(dateAt(0, start), true)} – ${pretty(dateAt(29, start), true)}`)}</div>
     <div class="quickStats">
       ${stat('wallet', t('Starting balance', 'رصيد البداية'), s.opening)}
       ${stat('flow', t('Expected income', 'الدخل المتوقع'), sum(true))}

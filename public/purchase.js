@@ -1,5 +1,6 @@
-import { summarize, within, money, check, WINDOWS } from './core.js'
+import { summarize, within, money, check, WINDOWS, DEMO_START, getDateContext } from './core.js'
 export const phoneCase = () => ({
+  start: DEMO_START,
   opening: 420000,
   reserve: 100000,
   price: 250000,
@@ -27,7 +28,8 @@ export function preparePurchase(s) {
         s.opening,
         s.reserve,
         events.filter((e) => e.day < s.days && e.value),
-        s.days
+        s.days,
+        s.start || getDateContext()
       ),
       buy,
     }

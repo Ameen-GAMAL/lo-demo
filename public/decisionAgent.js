@@ -1,5 +1,13 @@
 import { ar, btn, t, esc, icon, cash, pretty, digits } from './ui.js'
-import { dateAt, START, check, decimal, fils, indexOfDay, validDate } from './core.js'
+import {
+  dateAt,
+  check,
+  decimal,
+  fils,
+  indexOfDay,
+  validDate,
+  getDateContext,
+} from './core.js'
 import { stress } from './planning.js'
 import { compareCompany, riskFlags, testCompanyPlan } from './company.js'
 import { cleanNote, draftWeekday, localRead } from './intent.js'
@@ -27,19 +35,23 @@ export const loading = (agent) => `<main class="agentWait">
  ${btn('agentCancel', t('Cancel', 'إلغاء'), 'close', 'border')}</main>`
 
 let revision = 0
-export function guidedDraft(note, days = 365) {
+export function guidedDraft(note, days = 365, start = getDateContext()) {
   const text = cleanNote(note)
   const explicitDate = text.match(/\d{4}-\d\d-\d\d/g) || []
-  const weekdayDate = draftWeekday(note)
+  const weekdayDate = draftWeekday(note, start)
   let date = ''
   if (
     explicitDate.length === 1 &&
     validDate(explicitDate[0]) &&
-    indexOfDay(explicitDate[0]) >= 0 &&
-    indexOfDay(explicitDate[0]) < days
+    indexOfDay(explicitDate[0], start) >= 0 &&
+    indexOfDay(explicitDate[0], start) < days
   )
     date = explicitDate[0]
-  else if (weekdayDate && indexOfDay(weekdayDate) >= 0 && indexOfDay(weekdayDate) < days)
+  else if (
+    weekdayDate &&
+    indexOfDay(weekdayDate, start) >= 0 &&
+    indexOfDay(weekdayDate, start) < days
+  )
     date = weekdayDate
 
   const withoutDates = text.replace(/\d{4}-\d\d-\d\d/g, ' ')
@@ -86,7 +98,7 @@ export function guidedDraft(note, days = 365) {
   return { local: true, guided: true, note, kind, fields, missing, focus, question }
 }
 
-export function purchaseDraft(note) {
+export function purchaseDraft(note, start = getDateContext()) {
   const text = cleanNote(note)
   if (
     !/^(?:(?:can|could) i (?:afford to )?)?buy |^(?:هل )?(?:(?:أقدر|اقدر) )?(?:أشتري|اشتري|بشتري) /.test(
@@ -100,7 +112,7 @@ export function purchaseDraft(note) {
     )
   )
     return
-  const date = draftWeekday(note)
+  const date = draftWeekday(note, start)
   return {
     local: true,
     note,
@@ -112,11 +124,11 @@ export function purchaseDraft(note) {
       : t('How much does it cost and when would you pay?', 'كم السعر ومتى بتدفع؟'),
   }
 }
-export async function interpret(note, track, signal) {
+export async function interpret(note, track, signal, start = getDateContext()) {
   cleanNote(note)
   const language = ar ? 'ar' : 'en'
   if (track === 'personal') {
-    const guidance = guidedDraft(note, 365)
+    const guidance = guidedDraft(note, 365, start)
     if (guidance?.kind === 'goal') return { ...guidance, note, track, language }
   }
   let read
@@ -124,12 +136,12 @@ export async function interpret(note, track, signal) {
     read = await post('agent-read', { revision: ++revision, language, track, note }, signal)
   } catch (err) {
     if (signal.aborted || track !== 'personal') throw err
-    const guidance = guidedDraft(note, 365)
+    const guidance = guidedDraft(note, 365, start)
     if (guidance && (guidance.kind === 'goal' || guidance.missing.length))
       return { ...guidance, note, track, language }
-    const { intent, amount, date } = localRead(note, 365)
+    const { intent, amount, date } = localRead(note, 365, start)
     if (!['cost', 'expense', 'income', 'delay'].includes(intent)) {
-      const draft = purchaseDraft(note)
+      const draft = purchaseDraft(note, start)
       if (draft) return draft
       throw err
     }
@@ -145,7 +157,7 @@ export async function interpret(note, track, signal) {
     }
   }
   if (track === 'personal' && !read.fields.date) {
-    const date = draftWeekday(note)
+    const date = draftWeekday(note, start)
     if (date) read.fields.date = date
     if (date && read.kind !== 'delay' && !read.fields.amount) {
       read.focus = 'amount'
@@ -323,7 +335,7 @@ export function personalReview(a, s, plan) {
       <form id="personalReview" class="setupForm">
         <blockquote dir="auto">${esc(a.note)}</blockquote>
         ${followUp(a)}
-        <label>${label}<input name="${field}" dir="ltr" ${isAmount ? 'inputmode="decimal" maxlength="10" placeholder="Example: 1500"' : `type="date" min="${START}" max="${dateAt(364)}"`} value="${esc(digits(value))}" required></label>
+        <label>${label}<input name="${field}" dir="ltr" ${isAmount ? 'inputmode="decimal" maxlength="10" placeholder="Example: 1500"' : `type="date" min="${dateAt(0)}" max="${dateAt(364)}"`} value="${esc(digits(value))}" required></label>
         <small>${isAmount ? t('KD only · up to six whole digits and three decimal places.', 'الدينار الكويتي فقط · حتى 6 أرقام صحيحة و3 عشرية.') : t('Choose a date within the one-year forecast.', 'اختر تاريخاً ضمن توقعات السنة.')}</small>
         ${a.local ? t('Local calculation · No AI calls', 'حساب محلي · بدون اتصال بالذكاء الاصطناعي') : t('The financial calculation stays local.', 'يظل الحساب المالي محلياً.')}
         <div id="agentError" role="alert" class="amber"></div>
@@ -364,7 +376,7 @@ export function personalReview(a, s, plan) {
    .join('')}</select></label>
  <div class="setupPair">
  <label ${a.kind === 'delay' ? 'hidden' : ''}>${goal ? t('Goal amount in KD', 'مبلغ الهدف بالدينار') : t('Amount in KD', 'المبلغ بالدينار')}<input name="amount" dir="ltr" inputmode="decimal" value="${esc(digits(a.fields.amount || a.fields.target || ''))}" ${a.kind === 'delay' ? 'disabled' : 'required'}></label>
- <label>${goal ? t('Target date', 'تاريخ الهدف') : t('Payment date', 'تاريخ الدفعة')}<input name="date" dir="ltr" required type="date" min="${START}" max="${dateAt(364)}" value="${esc(date)}"></label></div>
+ <label>${goal ? t('Target date', 'تاريخ الهدف') : t('Payment date', 'تاريخ الدفعة')}<input name="date" dir="ltr" required type="date" min="${dateAt(0)}" max="${dateAt(364)}" value="${esc(date)}"></label></div>
  <small>${a.local ? t('Local calculation · No AI calls', 'حساب محلي · بدون اتصال بالذكاء الاصطناعي') : t('LŌ calculates locally. Only result flags go to free AI models for explanation.', 'نحسب محليًا ونرسل مؤشرات النتيجة فقط للنماذج المجانية لشرحها.')}</small>
  <div id="agentError" role="alert" class="amber"></div>
  <div class="setupActions">${btn('agentBack', t('Back', 'رجوع'), 'prev', 'border')}<button class="primary" type="submit">${a.local ? t('Compare locally', 'قارن محليًا') : runLabel()}</button></div>

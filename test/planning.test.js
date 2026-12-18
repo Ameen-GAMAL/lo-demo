@@ -5,7 +5,7 @@ import { fromHistory, parseCSV } from '../public/history.js'
 import { presets } from '../public/examples.js'
 import { buildTwin, setupDraft } from '../public/setup.js'
 import { localRead } from '../public/intent.js'
-import { dateAt } from '../public/core.js'
+import { dateAt, DEMO_START, PERSONAL_START, simulate } from '../public/core.js'
 test('setup separates actual fictional history from editable estimates', () => {
   for (const [id, opening, projected] of [
     ['student', 230, 250],
@@ -41,6 +41,21 @@ test('direct purchase questions still require a single unambiguous amount and da
   assert.equal(localRead('Can I buy a laptop for KD 150 or KD 200 on Thursday?').intent, 'clarify')
 })
 const twin = fromHistory(parseCSV(presets.mariam), 'mariam')
+test('new personal setup forecasts from the current Kuwait date', () => {
+  const draft = setupDraft('manual')
+  draft.fields.balance = '230'
+  draft.fields.reserve = '0'
+  const { s } = buildTwin(draft)
+  assert.equal(s.start, PERSONAL_START)
+  assert.equal(simulate(s).front.days[0].date, PERSONAL_START)
+})
+test('the explicitly labeled personal demo keeps its fixed sample calendar', () => {
+  const demo = setupDraft('student', DEMO_START, true)
+  const { s, rows } = buildTwin(demo)
+  assert.equal(rows[0].date, '2026-09-01')
+  assert.equal(s.start, DEMO_START)
+  assert.equal(simulate(s).front.days[0].date, DEMO_START)
+})
 const cost = { kind: 'cost', name: 'Books', amount: 15000, date: '2026-12-17', repeat: 'monthly' }
 test('a safer purchase date is verified against the whole plan and stress is temporary', () => {
   const buy = { ...cost, amount: 150000, repeat: 'once' }

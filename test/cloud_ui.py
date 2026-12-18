@@ -2,6 +2,8 @@
 import json
 import os
 import time
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from browser import launch, server, sync_playwright
 
@@ -26,7 +28,9 @@ try:
             "user_metadata": {},
             "created_at": "2026-12-17T00:00:00.000Z",
         }
-        deadline = "2027-06-12"
+        deadline = (
+            datetime.now(ZoneInfo("Asia/Kuwait")).date() + timedelta(days=180)
+        ).isoformat()
         goals = [{"target": "30", "deadline": deadline}]
         cloud_rows = []
         row = {
