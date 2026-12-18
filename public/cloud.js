@@ -129,7 +129,7 @@ export function cloudPanel(cloudProfiles = null) {
   if (!state.user)
     return `<section class="cloudPanel">
       <p>${t('Sign in to sync your saved personal and company profiles, including saved goal schedules. Guest use remains public.', 'سجّل الدخول لمزامنة الملفات الشخصية وملفات الشركة، بما فيها خطط الأهداف المحفوظة. يظل الاستخدام كضيف متاحًا.')}</p>
-      <form id="cloudSignIn" class="setupForm"><label>${t('Email address', 'البريد الإلكتروني')}<input name="email" type="email" autocomplete="email" required maxlength="254"></label><div id="cloudError" role="alert" class="amber">${esc(state.error)}</div><button class="primary" type="submit">${t('Email me a sign-in link', 'أرسل رابط تسجيل الدخول')}</button></form>
+      <form id="cloudSignIn" class="setupForm"><label>${t('Email address', 'البريد الإلكتروني')}<input name="email" type="email" autocomplete="email" required maxlength="254"></label><div id="cloudError" role="alert" class="amber">${esc(state.error)}</div><button class="primary" type="submit">${t('Email me a sign-in link', 'أرسل رابط تسجيل الدخول')}</button><small>${t('Your setup is stored on this device for up to one hour, then removed after you return.', 'يُحفظ إعدادك على هذا الجهاز لمدة تصل إلى ساعة، ثم يُحذف بعد عودتك.')}</small></form>
       <p role="status" class="mint">${esc(state.message)}</p>
     </section>`
   return `<section class="cloudPanel">

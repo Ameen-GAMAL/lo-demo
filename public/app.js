@@ -1,3 +1,4 @@
+import { saveAuthReturn, restoreAuthReturn, clearAuthReturn } from './authReturn.js'
 import { loadProfiles, normalizeProfiles, persist, snapshot, restoreDraft } from './profiles.js'
 import {
   cloudPanel,
@@ -28,12 +29,23 @@ import {
 } from './companyView.js'
 import { example, quickPage } from './quick.js'
 const newDemo = (replay) => ({ key: 'laptop', step: 0, replay })
+const authCallbackPending =
+  new URLSearchParams(location.search).has('code') ||
+  new URLSearchParams(location.hash.slice(1)).has('access_token')
+const authReturn = restoreAuthReturn(authCallbackPending)
 import { setupPage } from './setup.js'
 import { setupDraft, buildTwin, personalIdeas } from './twinSetup.js'
 let demo = ['#demo', '#tour'].includes(location.hash)
   ? { ...newDemo(false), tour: location.hash === '#tour' }
   : null
-let setup = demo || ['#overview', '#chalet'].includes(location.hash) ? null : { step: 0, drafts: {} }
+let setup =
+  authReturn?.mode === 'setup'
+    ? authReturn.setup
+    : authReturn?.mode === 'twin'
+      ? null
+      : demo || ['#overview', '#chalet'].includes(location.hash)
+        ? null
+        : { step: 0, drafts: {} }
 import { agreement, stressTable } from './trust.js'
 import { phoneCase, purchase, preparePurchase, resolvePurchase } from './purchase.js'
 import { forecast } from './replay.js'
@@ -122,9 +134,7 @@ let profile,
   mode = 'offline',
   notice = '',
   view = 'twin'
-let authReturnPending =
-  new URLSearchParams(location.search).has('code') ||
-  new URLSearchParams(location.hash.slice(1)).has('access_token')
+let authReturnPending = authCallbackPending
 let configured = false,
   note,
   controller
@@ -179,6 +189,47 @@ function start(id = 'mariam', data) {
   revision++
   clearNote()
   run = simulate(s)
+}
+function authReturnContext() {
+  const savedGoals = plan.savedGoals()
+  if (setup) return { mode: 'setup', setup, savedGoals, goalProfileTrack }
+  if (s)
+    return {
+      mode: 'twin',
+      profile,
+      s,
+      rows: ['custom', 'imported'].includes(profile) ? rows : undefined,
+      currentName,
+      home,
+      view,
+      day,
+      notice,
+      returnHome,
+      undo,
+      actual,
+      june,
+      bankStep,
+      savedGoals,
+      goalProfileTrack,
+    }
+  return { mode: 'setup', setup: { step: 0, drafts: {} }, savedGoals, goalProfileTrack }
+}
+async function requestCloudSignIn(email) {
+  if (!saveAuthReturn(authReturnContext())) {
+    setCloudMessage(
+      '',
+      t(
+        'Could not temporarily save this setup on this device. The sign-in link was not sent.',
+        'تعذّر حفظ الإعدادات مؤقتًا على هذا الجهاز، لذلك لم يُرسل رابط تسجيل الدخول.'
+      )
+    )
+    return
+  }
+  try {
+    await sendSignInLink(email)
+  } catch {
+    clearAuthReturn()
+  }
 }
 const compactCash = (n) => (decimal(n).length >= 9 ? 'tiny' : decimal(n).length >= 6 ? 'smallMoney' : '')
 const twinName = () =>
@@ -1327,7 +1378,7 @@ root.addEventListener('submit', async (e) => {
   e.preventDefault()
   if (e.target.id === 'cloudSignIn') {
     try {
-      await sendSignInLink(e.target.elements.email.value)
+      await requestCloudSignIn(e.target.elements.email.value)
     } catch {}
     return
   }
@@ -1795,7 +1846,7 @@ box.addEventListener('submit', async (e) => {
   e.preventDefault()
   if (e.target.id === 'cloudSignIn') {
     try {
-      await sendSignInLink(e.target.elements.email.value)
+      await requestCloudSignIn(e.target.elements.email.value)
     } catch {}
   }
 })
@@ -1855,8 +1906,38 @@ window.addEventListener('resize', paintChart)
 window.addEventListener('hashchange', (event) => {
   if (location.hash === '#tour' || new URL(event.oldURL).hash === '#tour') location.reload()
 })
-if (setup) clearNote()
-else start()
+if (setup) {
+  if (authReturn?.mode === 'setup' && !setup.business && setup.draft && setup.step >= 2) {
+    try {
+      start('custom', buildTwin(setup.draft))
+      currentName = authReturn.currentName || setup.savedName || ''
+      if (authReturn.savedGoals?.length) plan.restoreGoals(s, authReturn.savedGoals)
+      goalProfileTrack = authReturn.goalProfileTrack || null
+    } catch {
+      setup.step = 1
+      setup.agent = null
+      setup.working = null
+    }
+  }
+  clearNote()
+} else if (authReturn?.mode === 'twin' && authReturn.s) {
+  start(authReturn.profile || 'custom', {
+    s: authReturn.s,
+    rows: authReturn.rows,
+  })
+  currentName = authReturn.currentName || ''
+  home = authReturn.home !== false
+  view = ['twin', 'backtest', 'purchase'].includes(authReturn.view) ? authReturn.view : 'twin'
+  day = Number.isInteger(authReturn.day) ? authReturn.day : day
+  notice = authReturn.notice || ''
+  returnHome = !!authReturn.returnHome
+  undo = Array.isArray(authReturn.undo) ? authReturn.undo : []
+  actual = authReturn.actual || null
+  june = Number.isInteger(authReturn.june) ? authReturn.june : june
+  bankStep = Number.isInteger(authReturn.bankStep) ? authReturn.bankStep : bankStep
+  if (authReturn.savedGoals?.length) plan.restoreGoals(s, authReturn.savedGoals)
+  goalProfileTrack = authReturn.goalProfileTrack || null
+} else start()
 render()
 if (location.protocol !== 'file:' && !document.querySelector('meta[name=mariam]'))
   fetch('/api/mode')

@@ -143,6 +143,11 @@ try:
         assert guest.locator(".welcomeCloud").is_visible()
         assert "Sign in or create account" in guest.locator(".welcomeCloud").inner_text()
         guest.locator('.welcomeCloud [data-act="account"]').click()
+        guest.locator('dialog[open] [data-act="close"]').click()
+        guest.locator('[data-act="manualSetup"]').click()
+        guest.locator('#buildTwin [name="balance"]').fill("245")
+        guest.locator('#buildTwin [name="reserve"]').fill("40")
+        guest.locator('.quickBar [data-act="account"]').click()
         guest.locator("#cloudSignIn input[name=email]").fill("new@example.com")
         guest.locator("#cloudSignIn button[type=submit]").click()
         guest.wait_for_function(
@@ -157,9 +162,11 @@ try:
         guest.wait_for_function(
             "() => document.querySelector('#drawer')?.open && document.querySelector('#drawer')?.textContent.includes('cloud@example.com')"
         )
-        assert "Manage cloud account" in guest.locator(".welcomeCloud").inner_text()
+        assert guest.locator('#buildTwin [name="balance"]').input_value() == "245"
+        assert guest.locator('#buildTwin [name="reserve"]').input_value() == "40"
+        assert guest.evaluate("localStorage.getItem('lo.auth-return.v1')") is None
         assert not errors, errors
-        assert guest.locator(".welcome").count() > 0
+        assert guest.locator("#buildTwin").count() == 1
         browser.close()
     print("PASS email-link sign-in, cloud restore, profile and goal sync")
 finally:
