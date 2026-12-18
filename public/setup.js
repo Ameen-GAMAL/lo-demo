@@ -6,7 +6,7 @@ import { stories, personalIdeas } from './twinSetup.js'
 export { setupDraft, buildTwin } from './twinSetup.js'
 import { project } from './planning.js'
 import { illustration } from './scene.js'
-import { progress } from './quick.js'
+import { journeyProgress, journeyPrompt, setupJourneyStage } from './journey.js'
 import { t, btn, cash, digits, esc, icon, pretty, pressed, when } from './ui.js'
 
 function welcome(cloud = {}) {
@@ -184,12 +184,14 @@ export function setupPage(state, s, configured, profiles = {}, plan, cloud = {})
         )
       : '')
   const step = state.business ? (state.business.kind ? 2 : 1) : state.step
+  const journeyStep = setupJourneyStage(state)
   return `<div class="quick setup">
-    <header class="quickBar ${state.dashboard || state.saving ? 'noSteps' : ''}">
+    <header class="quickBar ${state.saving ? 'noSteps' : ''}">
       <div class="quickLogo" dir="ltr">LŌ <i>|</i> <span lang="ar">لو</span></div>
-      ${state.dashboard || state.saving ? '' : progress(step, state.business ? [t('Start', 'ابدأ'), t('Ask', 'اسأل'), t('Compare', 'قارن')] : [t('Start', 'ابدأ'), t('Review', 'راجع'), t('Decide', 'قرّر')])}
+      ${state.saving ? '' : journeyProgress(journeyStep)}
       <div class="quickTools">${!state.working && !state.saving && !state.agent && ((b && !b.kind) || (!b && step === 2)) ? btn('exitCompany', t('Change twin', 'تغيير التوأم'), 'twin', 'link') : ''}${btn('account', t('Cloud account', 'الحساب السحابي'), 'shield', 'link')}${btn('lang', t('العربية', 'English'), 'globe', 'quickLang')}</div>
     </header>
+    ${state.saving ? '' : journeyPrompt(journeyStep, { saved: state.dashboard })}
     ${controls ? '<div class="loControls">' + controls + '</div>' : ''}
     ${state.dashboard ? profileHome(profiles) : state.saving ? profileForm(state, profiles) : state.working ? loading(state.working) : state.agent ? personalReview(state.agent, s, plan) : state.business ? companyPage(state.business, configured) : step === 0 ? welcome(cloud) : step === 1 ? setupFields(state.draft, state.editing) : ask(state, s, configured)}
     <footer>${icon('shield')}${t('Fictional data only · No bank connection · Only saved setups persist', 'بيانات افتراضية فقط · لا يوجد ربط بنكي · تبقى الإعدادات المحفوظة فقط')}</footer>

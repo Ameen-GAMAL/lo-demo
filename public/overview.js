@@ -14,6 +14,7 @@ import {
 import { labels, source } from './copy.js'
 import { draw } from './chart.js'
 import { sampleName } from './quick.js'
+import { journeyPanel } from './journey.js'
 
 const choices = () => [
   [
@@ -563,7 +564,8 @@ export function workspace() {
       ? sampleName(sample) + ' · ' + pretty(items[0].date)
       : t('Your financial overview', 'نظرتك المالية')
     return `<section class="hero homeHead"><div>${btn('leaveSpace', saved ? t('My home', 'الرئيسية') : t('Demos & setup', 'التجارب والإعدادات'), 'prev', 'link')}<h1>${heading}</h1><p>${name} · ${fmt(0)} – ${fmt(days - 1)}</p></div>
-  <div class="actions">${btn('note', t('Test a note', 'جرّب ملاحظة'), 'spark', 'border')}${btn('assumptions', t('Commitments', 'الالتزامات'), 'sliders', 'border')}${btn('newDecision', t('New decision', 'قرار جديد'), 'plus', 'primary')}</div></section>
+  <div class="actions">${btn('note', t('Test a note', 'جرّب ملاحظة'), 'spark', 'border')}${btn('assumptions', t('Commitments', 'الالتزامات'), 'sliders', 'border')}${active ? btn('draft', t('Review plan', 'مراجعة الخطة'), 'file', 'primary') : btn('newDecision', t('New decision', 'قرار جديد'), 'plus', 'primary')}</div></section>
+  ${journeyPanel(active ? 3 : 2, { saved, active })}
   <div class="amounts totals">
     ${card('bad', active ? t('Current plan · closing balance', 'الخطة الحالية · الرصيد النهائي') : t('Starting balance', 'الرصيد الافتتاحي'), active ? before.close : s.opening, active ? t('Lowest balance', 'أدنى رصيد') + ' · ' + cash(before.low) : t('Minimum reserve', 'الحد الاحتياطي') + ' · ' + cash(s.reserve))}
     ${card('good', active ? t('With changes · closing balance', 'بعد التغييرات · الرصيد النهائي') : t('Projected balance', 'الرصيد المتوقع'), after.close, active ? t('Change', 'الفرق') + ' · ' + cash(after.close - before.close) : t('After scheduled payments', 'بعد الدفعات المجدولة'))}
@@ -585,7 +587,6 @@ export function workspace() {
     <p>${after.feasible ? t('Maximum extra spending today while keeping your reserve', 'أقصى مصروف إضافي اليوم مع الحفاظ على الاحتياطي') + ' · ' + cash(after.low - s.reserve) : t('First breach', 'أول نقص') + ' · ' + fmt(after.breach.day) + '<br>' + t('Extra starting cash needed to keep your reserve', 'المبلغ الإضافي المطلوب في البداية للحفاظ على الاحتياطي') + ' · ' + cash(after.missing)}</p>
     ${active ? `<h3>${t('Your decisions', 'قراراتك')}</h3>${plans}<div class="spread">${btn('planClear', t('Clear changes', 'مسح التغييرات'), 'reset', 'link')}${btn('jumpIdeas', t('Add another', 'أضف قراراً'), 'plus', 'link')}</div>` : btn('assumptions', t('Review your assumptions', 'راجع افتراضاتك'), 'sliders', 'border')}
     ${btn('challenge', t('Reality check', 'اختبار الواقع'), 'sliders', 'border')}
-    ${active ? btn('draft', t('Review plan', 'مراجعة الخطة'), 'file', 'primary') : ''}
     ${history.length ? btn('planUndo', t('Undo last decision edit', 'تراجع عن آخر تعديل'), 'undo', 'link') : ''}
     <small>${t('Only scheduled transactions are included. The shared booking and phone demos run separately.', 'نحسب الحركات المجدولة فقط. تجربة الحجز والهاتف منفصلتان.')}</small>
   </section></div>

@@ -42,6 +42,8 @@ def run(b, url):
         p.click("#companyForm button[type=submit]")
 
     p.wait_for_selector(".welcome")
+    assert p.locator(".journeySteps li").count() == 4
+    assert p.locator(".journeySteps [aria-current=step]").get_attribute("data-journey-step") == "choose"
     click("account")
     assert "Cloud sign-in is not enabled" in p.inner_text("#drawer")
     click("close")
@@ -85,8 +87,10 @@ def run(b, url):
     p.wait_for_selector(".welcome")
 
     click("generate")
+    assert p.locator(".journeySteps [aria-current=step]").get_attribute("data-journey-step") == "setup"
     click("story-salary")
     p.click("#buildTwin button[type=submit]")
+    assert p.locator(".journeySteps [aria-current=step]").get_attribute("data-journey-step") == "test"
     p.fill("#firstDecision", "Private trial draft")
     save("Personal")
     assert "Private trial draft" not in p.evaluate("localStorage.getItem('lo.profiles.v1')")
@@ -95,6 +99,7 @@ def run(b, url):
     click("savedCase-1")
     assert "gym" in p.input_value("#firstDecision")
     click("goOverview")
+    assert p.locator(".decisionJourney [aria-current=step]").get_attribute("data-journey-step") == "test"
     click("leaveSpace")
     home("Personal")
     click("editSaved")
@@ -105,8 +110,10 @@ def run(b, url):
 
     click("browse")
     click("setupCompany")
+    assert p.locator(".journeySteps [aria-current=step]").get_attribute("data-journey-step") == "setup"
     p.fill('[name="opening"]', "62500")
     finish_company()
+    assert p.locator(".journeySteps [aria-current=step]").get_attribute("data-journey-step") == "test"
     save("Safa Financial Services")
     assert "62,500" in p.inner_text(".loStats")
     assert "35,500" in p.inner_text(".loWatch")
@@ -121,6 +128,7 @@ def run(b, url):
     p.reload()
     home("Safa Financial Services")
     assert p.get_attribute("html", "dir") == "rtl"
+    assert "رحلة قرارك" in p.inner_text(".journeyPrompt")
     click("savedCase-0")
     assert p.input_value("#companyQuestion")
     click("toggleHistory")

@@ -753,12 +753,27 @@ def planner(b, url):
     print("PASS planner notes, guided goal, safe date, stress and ledger", flush=True)
 
 
+def journey(b, url):
+    u = UI(b, url, open_page=False)
+    p = u.p
+    p.goto(url + "#overview")
+    p.wait_for_selector(".decisionJourney")
+    assert p.locator(".decisionJourney [aria-current=step]").get_attribute("data-journey-step") == "test"
+    u.fits()
+    u.click("note", "eg-0", "read", "apply")
+    assert p.locator(".decisionJourney [aria-current=step]").get_attribute("data-journey-step") == "review"
+    u.fits()
+    assert not u.errors, u.errors
+    u.close()
+    print("PASS shared decision journey across overview and review states", flush=True)
+
+
 def run():
     proc, url = server()
     try:
         with sync_playwright() as pw:
             b = launch(pw)
-            for test in [company_question, company_journey, setup_journey, quick_demo, planner, chalet, review, importing, secondary]:
+            for test in [company_question, company_journey, setup_journey, quick_demo, planner, journey, chalet, review, importing, secondary]:
                 test(b, url)
             b.close()
     finally:

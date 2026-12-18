@@ -6634,3 +6634,116 @@ select:focus {
     display: none;
   }
 }
+
+/* Shared decision journey */
+.journeySteps {
+  justify-content: center;
+}
+.journeySteps li {
+  gap: 7px;
+  font-size: 12px;
+}
+.journeySteps li + li:before {
+  width: clamp(16px, 3vw, 42px);
+  margin-inline: 11px 6px;
+}
+.journeyPrompt {
+  width: min(100%, 1040px);
+  margin: 14px auto 20px;
+  padding: 15px 18px;
+  border: 1px solid #d5dfd5;
+  border-radius: 16px;
+  background: linear-gradient(115deg, #edf4ee, #fbfaf4 72%);
+}
+.journeyPromptLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+}
+.journeyPromptLabel svg {
+  width: 15px;
+  height: 15px;
+}
+.journeyPromptLabel b {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+.journeyPrompt h2 {
+  display: block;
+  font-size: 18px;
+  letter-spacing: -0.025em;
+}
+.journeyPrompt p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.decisionJourney {
+  width: min(100%, 1040px);
+  margin: 14px auto 22px;
+  padding: 16px 20px;
+  border: 1px solid #d5dfd5;
+  border-radius: 18px;
+  background: linear-gradient(115deg, #edf4ee, #fbfaf4 72%);
+}
+.decisionJourney .journeySteps {
+  justify-content: flex-start;
+  padding-bottom: 13px;
+  border-bottom: 1px solid #dfe5dc;
+}
+.decisionJourney .journeyPrompt {
+  width: 100%;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+@media (max-width: 740px) {
+  .journeySteps {
+    justify-content: space-between;
+  }
+  .journeySteps li {
+    gap: 5px;
+    font-size: 11px;
+  }
+  .journeySteps li + li:before {
+    width: clamp(11px, 4vw, 24px);
+    margin-inline: 5px 3px;
+  }
+  .journeyPrompt {
+    margin: 10px auto 15px;
+    padding: 13px 14px;
+  }
+  .journeyPrompt h2 {
+    font-size: 16px;
+  }
+  .journeyPrompt p {
+    font-size: 12px;
+  }
+  .decisionJourney {
+    margin: 12px auto 18px;
+    padding: 14px;
+  }
+}
+@media (max-width: 390px) {
+  .setup .quickSteps.journeySteps li {
+    gap: 3px;
+    font-size: 10px;
+  }
+  .setup .quickSteps.journeySteps li span {
+    width: 22px;
+    height: 22px;
+    font-size: 10px;
+  }
+  .setup .quickSteps.journeySteps li + li:before {
+    width: clamp(8px, 2.5vw, 12px);
+    margin-inline: 2px 1px;
+  }
+}
