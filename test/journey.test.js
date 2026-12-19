@@ -20,6 +20,12 @@ test('decision interpretation and result review occupy separate journey stages',
 test('company setup, custom decision inputs, and comparison results map correctly', () => {
   assert.equal(setupJourneyStage({ business: { edit: 'base' } }), 1)
   assert.equal(setupJourneyStage({ business: { edit: 'custom' } }), 2)
+  assert.equal(setupJourneyStage({ business: { edit: 'hire' } }), 2)
+  assert.equal(setupJourneyStage({ business: { edit: 'software' } }), 2)
+  assert.equal(setupJourneyStage({ business: { edit: 'branch' } }), 2)
   assert.equal(setupJourneyStage({ business: {} }), 2)
   assert.equal(setupJourneyStage({ business: { kind: 'hire' } }), 3)
+  assert.equal(setupJourneyStage({ business: { kind: 'software' } }), 3)
+  assert.equal(setupJourneyStage({ business: { kind: 'branch' } }), 3)
+  assert.equal(setupJourneyStage({ business: { kind: 'custom' } }), 3)
 })

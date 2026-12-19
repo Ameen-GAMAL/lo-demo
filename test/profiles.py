@@ -10,11 +10,17 @@ os.environ["SUPABASE_PUBLISHABLE_KEY"] = ""
 def run(b, url):
     p = b.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
     p.set_default_timeout(4500)
+    # The saved salary example asserts balances for this specific billing window.
+    p.clock.set_fixed_time("2026-12-18T09:00:00Z")
     errors, calls = [], []
     p.on("pageerror", lambda e: errors.append(str(e)))
     p.on("request", lambda r: calls.append(r.url) if r.method == 'POST' else None)
-    # Even when AI is configured, a tour or saved shortcut must not call it.
+    # Only the two explicitly selected judge paths may ask the agent.
     p.route("**/api/mode", lambda route: route.fulfill(json={"configured": True}))
+    def unavailable(route):
+        assert route.request.post_data_json.get("guided") is True
+        route.fulfill(status=502,json={"error":"provider"})
+    p.route("**/api/agent-chat", unavailable)
     p.goto(url)
 
     def click(action):
@@ -51,11 +57,52 @@ def run(b, url):
     assert "history · budget · purchase test" in p.inner_text('[data-act="generate"] .pathFlow')
     assert "starting cash · company decision · reserve result" in p.inner_text('[data-act="company"] .pathFlow')
     fits()
+    profiles_before_demo = p.evaluate("localStorage.getItem('lo.profiles.v1')")
+    click("judgeDemo")
+    p.wait_for_selector(".judgeStepCard")
+    click("judgeTrack-personal")
+    click("judgeNext")
+    p.wait_for_selector('[data-act=judgeAlt]')
+    assert "How much is the laptop?" in p.inner_text(".judgeTestCard")
+    click("judgeNext")
+    assert "Starting balance" in p.inner_text(".judgeMetrics")
+    assert "Buy a laptop on Thursday" in p.inner_text(".judgeTestCard")
+    click("judgeNext")
+    assert "Same ending balance" in p.inner_text("h1")
+    assert p.locator(".judgeCompareRow.atRisk").count() == 1
+    assert p.locator(".judgeCompareRow.protected").count() == 1
+    fits()
+    click("judgeReset")
+    click("judgeTrack-company")
+    click("judgeNext")
+    p.wait_for_selector('[data-act=judgeAlt]')
+    assert "When should the second group start?" in p.inner_text(".judgeTestCard")
+    click("judgeNext")
+    assert "Monthly collections" in p.inner_text(".judgeMetrics")
+    assert "Add six people to the team" in p.inner_text(".judgeTestCard")
+    click("judgeNext")
+    assert "The hiring schedule changes" in p.inner_text("h1")
+    assert "11000" in p.inner_text(".judgeResultCard")
+    assert "21800" in p.inner_text(".judgeResultCard")
+    fits()
+    click("lang")
+    assert "راجع" in p.inner_text(".judgeDemo .quickSteps [aria-current=step]")
+    click("lang")
+    assert p.evaluate("localStorage.getItem('lo.profiles.v1')") == profiles_before_demo
+    click("judgeChat")
+    p.wait_for_selector("#chatInput")
+    assert "Current plan linked" in p.inner_text(".chatContext")
+    assert "nothing changes until you review" in p.inner_text(".chatPrivacy")
+    p.goto(url)
+    p.wait_for_selector(".welcome")
+    p.goto(url + "/#judge")
+    p.wait_for_selector(".judgeStepCard")
+    assert "Rehearse a money decision" in p.inner_text("h1")
+    assert p.evaluate("localStorage.getItem('lo.profiles.v1')") == profiles_before_demo
+    click("leaveSpace")
+    p.wait_for_selector(".welcome")
     p.goto(url + "/#tour")
     p.wait_for_selector('[data-act="tourBusiness"]')
-    click("leaveSpace")
-    assert "#" not in p.url
-    click("tour")
     for choice in ("laptop", "trip", "headphones"):
         click("pick-" + choice)
         click("demoNext")
@@ -137,7 +184,7 @@ def run(b, url):
     click("switchSaved")
     home("Personal")
     click("browse")
-    click("tour")
+    p.goto(url + "/#tour")
     click("tourBusiness")
     click("tourOption-branch")
     click("demoNext")
@@ -157,7 +204,7 @@ def run(b, url):
     p.evaluate("localStorage.setItem('lo.profiles.v1','corrupt')")
     p.reload()
     p.wait_for_selector(".welcome")
-    assert not calls, calls
+    assert len(calls)==2 and all(path.endswith('/api/agent-chat') for path in calls), calls
     assert not errors, errors
     print("PASS tours, both profiles, edits, cash lows, isolation, responsive RTL and removal")
     p.close()

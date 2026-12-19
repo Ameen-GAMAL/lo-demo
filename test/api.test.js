@@ -38,6 +38,23 @@ async function fixture(t, answer, timeout = 100, limit = 8, directAgent = false,
     )
   return { url, call, log }
 }
+test('guided AI asks for one missing fact in either language without plan data', async t => {
+  let reply
+  const {call} = await fixture(t, async ({input}) => {
+    assert.deepEqual(Object.keys(input).sort(), ['decision', 'track'])
+    return {reply}
+  })
+  for (const [track,language,question] of [
+    ['personal','en','What is the laptop price?'], ['company','en','When should the second group start?'],
+    ['personal','ar','كم سعر اللابتوب؟'], ['company','ar','متى تبدأ الدفعة الثانية؟']
+  ]) {
+    reply = question
+    const data = await call('agent-chat', {guided:true, track,language, revision:7})
+    assert.deepEqual(await data.json(), {revision:7,reply})
+  }
+  reply = 'What is your name?'
+  assert.equal((await call('agent-chat',{guided:true,track:'personal',language:'en',revision:8})).status,502)
+})
 test('Supabase config exposes only a validated public client key', async (t) => {
   const { url } = await fixture(t, async () => {}, 100, 8, false, {
     SUPABASE_URL: 'https://example.supabase.co',

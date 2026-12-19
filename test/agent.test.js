@@ -84,6 +84,49 @@ test('plan-aware chat keeps bounded context and rejects invented figures', () =>
     })
   )
 })
+test('plan-aware chat keeps a bilingual transcript when the selected language changes', () => {
+  const english = [
+    { role: 'user', content: 'How can I protect my reserve?' },
+    { role: 'assistant', content: 'We can compare options without changing your plan.' },
+    { role: 'user', content: 'شلون أحافظ على احتياطيي؟' },
+  ]
+  const arabicRequest = agentRequest('/api/agent-chat', {
+    track: 'personal',
+    language: 'ar',
+    revision: 10,
+    history: english,
+    context: null,
+  })
+  assert.deepEqual(arabicRequest.input.history, english)
+  assert.equal(
+    arabicRequest.validate({ reply: 'نقدر نقارن الخيارات بدون تغيير خطتك.', suggestions: [] }).reply,
+    'نقدر نقارن الخيارات بدون تغيير خطتك.'
+  )
+  assert.throws(() =>
+    arabicRequest.validate({ reply: 'We can compare options safely.', suggestions: [] })
+  )
+
+  const arabic = [
+    { role: 'user', content: 'شلون أحافظ على احتياطيي؟' },
+    { role: 'assistant', content: 'نقدر نقارن الخيارات بدون تغيير خطتك.' },
+    { role: 'user', content: 'How can I protect my reserve?' },
+  ]
+  const englishRequest = agentRequest('/api/agent-chat', {
+    track: 'personal',
+    language: 'en',
+    revision: 11,
+    history: arabic,
+    context: null,
+  })
+  assert.deepEqual(englishRequest.input.history, arabic)
+  assert.equal(
+    englishRequest.validate({ reply: 'We can compare options safely.', suggestions: [] }).reply,
+    'We can compare options safely.'
+  )
+  assert.throws(() =>
+    englishRequest.validate({ reply: 'نقدر نقارن الخيارات بأمان.', suggestions: [] })
+  )
+})
 test('weekday references use the next matching day in a rolling calendar', () => {
   const start = '2027-03-05'
   setDateContext(start)

@@ -12,7 +12,8 @@ test('setup separates actual fictional history from editable estimates', () => {
     ['salary', 640, 740],
     ['freelance', 405, 410],
   ]) {
-    const draft = setupDraft(id)
+    // The expected totals cover a fixed 30-day window, including the 18th.
+    const draft = setupDraft(id, DEMO_START)
     const { s, rows } = buildTwin(draft)
     assert.equal(s.opening, opening * 1000)
     assert.equal(project(s).before.close, projected * 1000)

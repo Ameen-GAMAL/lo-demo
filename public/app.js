@@ -34,10 +34,13 @@ const authCallbackPending =
   new URLSearchParams(location.hash.slice(1)).has('access_token')
 const authReturn = restoreAuthReturn(authCallbackPending)
 import { setupPage } from './setup.js'
+import { judgeDemoPage, judgeQuestion } from './judgeDemo.js'
 import { setupDraft, buildTwin, personalIdeas } from './twinSetup.js'
 let demo = ['#demo', '#tour'].includes(location.hash)
   ? { ...newDemo(false), tour: location.hash === '#tour' }
   : null
+if (location.hash === '#judge')
+  demo = { ...newDemo(true), tour: true, judge: true, track: null, company: 'hire' }
 let setup =
   authReturn?.mode === 'setup'
     ? authReturn.setup
@@ -623,7 +626,7 @@ function chatContext() {
 }
 function canTestChatIdea() {
   return (
-    (!!home && !setup && !!s) ||
+    (!!s && !setup) ||
     !!setup?.business ||
     (!!setup && !setup.business && setup.step >= 2 && !!s)
   )
@@ -899,6 +902,12 @@ function render(graphFocus = false) {
   )
   const active = document.activeElement?.dataset.act
   root.classList.toggle('showDemo', !!(demo || setup))
+  if (demo?.judge) {
+    root.innerHTML = judgeDemoPage(demo)
+    $('#status').textContent = ''
+    if (active) root.querySelector(`[data-act="${active}"]`)?.focus({ preventScroll: true })
+    return
+  }
   if (demo) {
     root.innerHTML = quickPage(demo)
     $('#status').textContent = ''
@@ -1200,7 +1209,90 @@ function changeView(target) {
   clearNote()
   window.scrollTo(0, 0)
 }
+let judgeRequest, pausedJudge
+async function askJudge(session) {
+  const request = judgeRequest = new AbortController()
+  const timer = setTimeout(() => request.abort(), 4000)
+  session.pending = true
+  session.questionArabic = ar
+  session.reply = ''
+  try {
+    await Promise.race([modeReady, new Promise(resolve =>
+      request.signal.addEventListener('abort', resolve, { once: true }))])
+    if (!configured || request.signal.aborted) return
+    const answer = await post('agent-chat', {
+      guided: true, track: session.track, language: ar ? 'ar' : 'en', revision: ++chatRevision,
+    }, request.signal)
+    if (!request.signal.aborted && typeof answer.reply === 'string' && /^[^?؟]{4,99}[?؟]$/.test(answer.reply))
+      session.reply = answer.reply
+  } catch {
+    // A local question is available even if the provider is offline.
+  } finally {
+    clearTimeout(timer)
+    if (judgeRequest === request && demo === session && session.step === 1) {
+      session.pending = false
+      judgeRequest = null
+      render()
+      $('#status').textContent = session.reply || $('.judgeTestCard strong').textContent
+    }
+  }
+}
+function cancelJudge() {
+  judgeRequest?.abort()
+  judgeRequest = null
+}
 function guide(id) {
+  if (demo?.judge) {
+    cancelJudge()
+    const previous = demo.step
+    if (id === 'lang') language(!ar)
+    else if (id === 'judgeFinish') demo.finished = true
+    else if (id === 'judgeResults') demo.finished = false
+    else if (id.startsWith('judgeTrack-')) demo.track = id.slice(11)
+    else if (id === 'judgeStress' || id === 'judgeUnstress') demo.shock = id === 'judgeStress'
+    else if ((id === 'judgeNext' || id === 'judgeAlt') && demo.track) {
+      if (demo.step === 1) demo.alt = id === 'judgeAlt'
+      demo.step = Math.min(3, demo.step + 1)
+    }
+    else if (id === 'judgeBack') demo.step = Math.max(0, demo.step - 1)
+    else if (id === 'judgeReset') {
+      const alternate = demo.track === 'company' ? 'personal' : 'company'
+      demo.track = demo.finished ? alternate : null
+      demo.finished = false
+      demo.reply = ''
+      demo.alt = demo.shock = false
+      demo.step = 0
+    } else if (id === 'judgeChat') {
+      const track = demo.track || 'personal'
+      const draft = demo.step === 1 ? judgeQuestion(track) : ''
+      pausedJudge = demo
+      demo = null
+      setup = null
+      if (track === 'company') {
+        const business = newCompany()
+        business.kind = 'hire'
+        setup = { step: 0, drafts: {}, business }
+      }
+      chat = pausedJudge.conversation?.track === track ? pausedJudge.conversation
+        : { track, messages: [], draft, busy: false, error: '', controller: null }
+      chatRevision++
+      home = false
+      view = 'twin'
+      modal = 'chat'
+      render()
+      box.querySelector('#chatInput')?.focus({ preventScroll: true })
+      return
+    } else return
+    if (demo.step === 1 && (previous === 0 || demo.questionArabic !== ar)) askJudge(demo)
+    render()
+    window.scrollTo(0, 0)
+    if (id !== 'lang' && !id.startsWith('judgeTrack-')) {
+      const heading = root.querySelector('h1')
+      heading.tabIndex = -1
+      heading.focus({ preventScroll: true })
+    }
+    return
+  }
   if (id === 'demoNext' && demo.step === 2 && location.hash === '#tour')
     history.replaceState(null, '', location.pathname + location.search)
   if (id === 'quickDemo') demo = newDemo(true)
@@ -1457,6 +1549,14 @@ function setupChoice(id) {
     home = true
     return moveSetup()
   }
+  if (id === 'judgeDemo') {
+    start()
+    setup = null
+    demo = { ...newDemo(true), tour: true, judge: true, track: null, company: 'hire' }
+    history.replaceState(null, '', location.pathname + location.search + '#judge')
+    home = true
+    return moveSetup()
+  }
   if (id === 'setupCompany') {
     setup.business = newCompany()
     setup.business.manual = true
@@ -1668,6 +1768,10 @@ async function testChatIdea(id) {
   const message = chat.messages[Number(match[1])]
   const text = message?.suggestions?.[Number(match[2])]
   if (!text || !canTestChatIdea()) return
+  if (pausedJudge) {
+    pausedJudge = null
+    history.replaceState(null, '', location.pathname + location.search)
+  }
   chat.controller?.abort()
   chat.busy = false
   chat.error = ''
@@ -1856,6 +1960,7 @@ async function act(id) {
     return
   }
   if (id === 'leaveSpace') {
+    cancelJudge()
     demo = null
     home = true
     modal = ''
@@ -2147,6 +2252,20 @@ async function act(id) {
   } else if (id === 'lang') language(!ar)
   else if (id === 'close') {
     if (modal === 'chat') chat.controller?.abort()
+    if (modal === 'chat' && pausedJudge) {
+      demo = pausedJudge
+      pausedJudge = null
+      demo.conversation = { ...chat, busy: false, controller: null, error: '' }
+      chat = { track: chat.track, messages: [], draft: '', busy: false, error: '', controller: null }
+      setup = null
+      modal = lastModal = ''
+      box.close()
+      box.replaceChildren()
+      if (demo.pending && demo.step === 1) askJudge(demo)
+      render()
+      root.querySelector('[data-act="judgeChat"]')?.focus({ preventScroll: true })
+      return
+    }
     modal = ''
     clearNote()
   } else if (id === 'profile' || panels()[id]) modal = id
@@ -2283,7 +2402,10 @@ window.addEventListener('resize', paintChart)
 // A shared tour link can target an already open tab. Load the same isolated
 // demo as a fresh visit, including when Back returns to the profile landing.
 window.addEventListener('hashchange', (event) => {
-  if (location.hash === '#tour' || new URL(event.oldURL).hash === '#tour') location.reload()
+  // These entry points initialize separate workspaces at page load.
+  const routes = ['#tour', '#judge', '#demo', '#overview', '#chalet']
+  if (routes.includes(location.hash) || routes.includes(new URL(event.oldURL).hash))
+    location.reload()
 })
 if (setup) {
   if (authReturn?.mode === 'setup' && !setup.business && setup.draft && setup.step >= 2) {
@@ -2318,8 +2440,9 @@ if (setup) {
   goalProfileTrack = authReturn.goalProfileTrack || null
 } else start()
 render()
-if (location.protocol !== 'file:' && !document.querySelector('meta[name=mariam]'))
-  fetch('/api/mode')
+const modeReady = location.protocol === 'file:' || document.querySelector('meta[name=mariam]')
+  ? Promise.resolve()
+  : fetch('/api/mode')
     .then((r) => r.json())
     .then((data) => {
       if (data.configured) {

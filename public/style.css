@@ -3121,6 +3121,178 @@ select:focus {
     line-height: 1.4;
   }
 }
+
+/* Company decisions share Personal's choice, setup and review grammar. */
+.companyJourneyPrompt {
+  border-inline-start-color: var(--green);
+}
+.companyJourneyPrompt .journeyPromptLabel {
+  color: var(--link);
+}
+.askCompany {
+  padding: clamp(20px, 4vw, 38px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(circle at 100% 0, #e8eee344 0 110px, transparent 111px),
+    var(--paper);
+  box-shadow: 0 9px 30px -28px #183a3066;
+}
+.askCompany form {
+  margin-top: 20px;
+  gap: 12px;
+}
+.askCompany textarea {
+  min-height: 92px;
+  background: #fffefb;
+  border-color: #c9d1c8;
+  font-size: 16px;
+}
+.askCompany form > .spread {
+  align-items: center;
+  padding-top: 4px;
+}
+.askCompany form > .spread .primary {
+  min-width: 154px;
+}
+.askCompany .agentMode {
+  margin-top: 3px;
+}
+.exampleRow {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 17px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.exampleRow > span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 560;
+  margin-inline-end: 3px;
+}
+.exampleChip {
+  min-height: 38px;
+  padding-inline: 12px;
+  border-radius: 10px;
+  background: #f5f5ed;
+  border-color: #e0ded2;
+  font-weight: 540;
+}
+.exampleChip[aria-pressed='true'] {
+  background: #e5eee6;
+  border-color: #93b5a0;
+  color: var(--forest);
+  box-shadow: inset 0 0 0 1px #93b5a0;
+}
+.companyPast {
+  margin-top: 18px;
+  padding-top: 17px;
+  border-top: 1px solid var(--line);
+}
+.businessBasis {
+  padding: 17px 18px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: #f7f6ef;
+}
+.businessBasis .spread:first-child {
+  margin-bottom: 7px;
+}
+.businessBasis h2 {
+  max-width: 70%;
+  font-size: 17px;
+}
+.businessBasis .spread:not(:first-child) {
+  padding-inline: 3px;
+}
+.companyEdit .setupForm > h2 {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 18px;
+}
+.companyEdit .setupForm > small {
+  display: block;
+  border-inline-start: 2px solid #9bb8a1;
+  padding: 3px 0 3px 11px;
+  line-height: 1.55;
+}
+.dept {
+  border: 1px solid var(--line);
+  background: #f8f7f1;
+  border-radius: 13px;
+  padding: 12px;
+  margin: 0;
+}
+.dept > b {
+  font-size: 14px;
+}
+.companyResultNav {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  margin: -5px 0 19px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.companyResultNav a {
+  flex: none;
+  min-height: 36px;
+  padding: 6px 12px;
+  color: var(--link);
+  background: #f5f5ed;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 560;
+}
+.companyResultNav a:hover {
+  background: #e8eee4;
+  border-color: #b6c9b8;
+}
+.companyResultNav .icon {
+  width: 15px;
+  height: 15px;
+}
+.bizGraph,
+.bizInsight,
+.auditCompany {
+  scroll-margin-top: 18px;
+}
+@media (max-width: 700px) {
+  .askCompany {
+    padding: 19px 16px;
+  }
+  .exampleRow {
+    align-items: stretch;
+  }
+  .exampleRow > span {
+    flex-basis: 100%;
+  }
+  .exampleChip {
+    flex: 1 1 calc(50% - 8px);
+    justify-content: flex-start;
+  }
+  .companyResultNav {
+    margin-top: -8px;
+    margin-bottom: 15px;
+    padding-bottom: 4px;
+  }
+  .businessBasis {
+    padding: 14px 12px;
+  }
+  .businessBasis .spread:first-child {
+    align-items: flex-start;
+  }
+  .businessBasis h2 {
+    max-width: 62%;
+    font-size: 15px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
@@ -6551,6 +6723,335 @@ select:focus {
   }
 }
 
+/* Focused judge demo: one clear decision stage per screen. */
+.judgeDemo {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse at 84% 6%, #e9bb721f, transparent 32rem),
+    #f6f3ea;
+}
+.judgeDemo .quickBar {
+  width: min(calc(100% - 64px), 1280px);
+  margin-inline: auto;
+  background: transparent;
+}
+.judgeDemo .quickMain,
+.judgeMain {
+  width: min(calc(100% - 64px), 900px);
+  margin: auto;
+}
+.judgeMain {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: 28px 34px;
+}
+.judgeStepCard {
+  width: 100%;
+  padding: clamp(27px, 5.4vw, 58px);
+  border: 1px solid #e4dece;
+  border-radius: 28px;
+  background: var(--paper);
+  box-shadow: 0 24px 68px #20392c12;
+}
+.judgeStepEyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--link);
+  font-size: 12px;
+  font-weight: 670;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.judgeStepEyebrow .icon {
+  width: 20px;
+  height: 20px;
+}
+.judgeStepEyebrow b {
+  margin-inline-start: auto;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #e9efe5;
+  color: var(--forest);
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.judgeStepCard h1 {
+  margin: 22px 0 10px;
+  font-size: clamp(34px, 5vw, 54px);
+  line-height: 1.12;
+}
+.judgeDescription {
+  max-width: 650px;
+  color: var(--muted);
+  font-size: clamp(16px, 1.7vw, 19px);
+}
+.judgeStageContent {
+  margin-top: 30px;
+}
+.judgeChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.judgeChoice {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: start;
+  gap: 5px 13px;
+  min-height: 114px;
+  padding: 22px;
+  border: 1px solid #dcd7c8;
+  border-radius: 18px;
+  background: #fff;
+  text-align: start;
+  white-space: normal;
+}
+.judgeChoice .icon {
+  grid-row: 1 / 3;
+  color: var(--green);
+}
+.judgeChoice strong {
+  font-size: 18px;
+}
+.judgeChoice small {
+  line-height: 1.45;
+}
+.judgeChoice.selected {
+  border-color: var(--green);
+  background: #edf4ed;
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.judgeChoice.selected strong {
+  color: var(--forest);
+}
+.judgeChooseHint {
+  display: block;
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: #f4f1e8;
+  color: var(--muted);
+  font-size: 14px;
+}
+.judgeMetrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.judgeMetric {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-height: 112px;
+  padding: 19px;
+  border: 1px solid #e5e0d3;
+  border-radius: 16px;
+  background: #fff;
+}
+.judgeMetric dt {
+  color: var(--muted);
+  font-size: 14px;
+}
+.judgeMetric dd {
+  margin: 0;
+  color: var(--forest);
+  font-size: clamp(20px, 2.6vw, 29px);
+  font-weight: 690;
+  line-height: 1.12;
+}
+.judgeMetric dd bdi {
+  white-space: normal;
+}
+.judgeMetric > small {
+  font-size: 12px;
+}
+.judgeTestCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 19px;
+  padding: 25px;
+  border: 1px solid #d9e5d8;
+  border-radius: 19px;
+  background: #edf4ed;
+}
+.judgeTestIcon {
+  display: grid;
+  place-items: center;
+  width: 49px;
+  height: 49px;
+  flex: none;
+  border-radius: 15px;
+  background: var(--forest);
+  color: var(--gold);
+}
+.judgeTestIcon .icon {
+  width: 24px;
+  height: 24px;
+}
+.judgeTestCard strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: clamp(19px, 2.5vw, 25px);
+}
+.judgeTestCard p {
+  color: var(--muted);
+}
+.judgeResultCard {
+  overflow: hidden;
+  border: 1px solid #e4dece;
+  border-radius: 18px;
+  background: #fff;
+}
+.judgeCompareRows {
+  display: grid;
+}
+.judgeCompareRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 19px 22px;
+}
+.judgeCompareRow + .judgeCompareRow {
+  border-top: 1px solid #e7e2d6;
+}
+.judgeCompareRow.atRisk {
+  background: #fff3e7;
+}
+.judgeCompareRow.protected {
+  background: #edf5ed;
+}
+.judgeCompareRow > span {
+  display: grid;
+  gap: 5px;
+  font-weight: 630;
+}
+.judgeCompareRow small {
+  font-weight: 450;
+}
+.judgeCompareRow strong {
+  flex: none;
+  font-size: clamp(20px, 3vw, 30px);
+  color: var(--forest);
+}
+.judgeCompareRow.atRisk strong {
+  color: var(--amber);
+}
+.judgeDisclaimer {
+  padding: 13px 22px;
+  border-top: 1px solid #e7e2d6;
+  color: var(--muted);
+  font-size: 12px;
+}
+.judgeActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 30px;
+}
+.judgeActions .primary,
+.judgeActions .border {
+  min-height: 48px;
+}
+.judgePrivacy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 20px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.judgePrivacy .icon {
+  color: var(--link);
+}
+@media (max-width: 740px) {
+  .judgeDemo .quickBar,
+  .judgeMain {
+    width: min(calc(100% - 32px), 560px);
+  }
+  .judgeMain {
+    padding-block: 18px 22px;
+  }
+  .judgeStepCard {
+    padding: 25px 22px;
+    border-radius: 22px;
+  }
+  .judgeStepCard h1 {
+    margin-top: 16px;
+  }
+  .judgeStageContent {
+    margin-top: 23px;
+  }
+  .judgeChoice {
+    min-height: 104px;
+    padding: 17px;
+  }
+  .judgeMetric {
+    min-height: 102px;
+    padding: 15px;
+  }
+  .judgeTestCard {
+    padding: 19px;
+  }
+  .judgeActions {
+    margin-top: 23px;
+  }
+}
+@media (max-width: 500px) {
+  .judgeDemo .quickBar {
+    grid-template-columns: auto 1fr;
+  }
+  .judgeDemo .quickBar .quickSteps {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  .judgeDemo .quickSteps li {
+    font-size: 10px;
+    gap: 4px;
+  }
+  .judgeDemo .quickSteps li + li:before {
+    width: 10px;
+  }
+  .judgeChoices,
+  .judgeMetrics {
+    grid-template-columns: 1fr;
+  }
+  .judgeChoice,
+  .judgeMetric {
+    min-height: unset;
+  }
+  .judgeStepCard {
+    padding: 22px 18px;
+  }
+  .judgeStepEyebrow {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+  .judgeStepEyebrow .icon {
+    width: 18px;
+    height: 18px;
+  }
+  .judgeCompareRow {
+    padding: 16px;
+  }
+  .judgeCompareRow strong {
+    font-size: 18px;
+  }
+  .judgePrivacy {
+    align-items: flex-start;
+    font-size: 11px;
+  }
+}
+
 .welcome .tourLink {
   font-size: 15px;
   min-height: 44px;
@@ -6937,3 +7438,83 @@ dialog:has(.loChat) .body {
     font-size: 0;
   }
 }
+
+/* Keep the decision and its next action together on small screens. */
+.judgeDemo .judgeActions, .judgeLinks {
+  display:flex; flex-wrap:wrap; align-items:center; gap:10px;
+}
+.judgeLinks { justify-content:center; margin-top:12px }
+.judgeDemo .judgeStepCard { padding:clamp(16px,3vw,34px) }
+.judgeDemo .judgeStepCard h1 { font-size:clamp(25px,3.2vw,40px); margin:14px 0 8px }
+.judgeDemo .judgeStageContent, .judgeDemo .judgeActions { margin-top:16px }
+.judgeDemo .judgeTestCard { padding:15px; gap:10px; align-items:center }
+.judgeDemo .judgeTestCard > .icon, .judgeAdvice .icon { width:22px; height:22px; flex:none }
+.judgeDemo .judgeMetrics { margin:12px 0 0; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+.judgeDemo .judgeMetric { min-height:0; padding:12px; gap:4px }
+.judgeAdvice { display:flex; align-items:center; gap:8px; color:var(--forest); font-weight:700; margin:14px 0 8px }
+.judgeCaption, .judgeFinish { font-size:14px; margin:10px 0; line-height:1.5 }
+.judgeResultCard a { color:var(--forest); text-decoration:underline; font-weight:600 }
+.judgeFinal .judgeGain {
+  display:grid; gap:6px; padding:clamp(16px,4vw,32px); margin-block:20px;
+  background:#103e34; color:#fff; border-radius:18px;
+}
+.judgeGain strong {font-size:clamp(30px,6vw,60px); color:#bdeec6; line-height:1.1}
+.judgeFinal .judgeAdvice {font-size:clamp(16px,2vw,21px); display:block}
+.judgeFinal p {line-height:1.5}
+.judgeFinal .judgeStepEyebrow {gap:10px}
+.companyHome .judgeActions {flex-wrap:wrap}
+.setup .loControls {flex-wrap:wrap}
+@media(max-width: 760px) {
+  .setup .quickBar .quickTools {min-width:0; flex-wrap:wrap; justify-content:flex-end; gap:6px}
+  .setup .quickBar {grid-template-columns:auto minmax(0,1fr)}
+}
+.companyHome .judgeMetrics {grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.companyHome .judgeStepCard {padding:clamp(16px,3vw,34px)}
+@media(max-width:560px){
+ .judgeDemo .quickBar .quickTools { min-width:0; flex-wrap:wrap; justify-content:flex-end; gap:6px }
+ .judgeDemo .quickBar .quickTools button { padding-inline:5px; font-size:13px }
+ .judgeDemo .judgeCompareRow { padding:12px; gap:6px }
+ .judgeDemo .judgeActions button { flex:1 1 auto; white-space:normal }
+ .judgeDemo .judgeMetric dd {font-size:19px}
+ .judgeDemo .judgeMetric dt {font-size:13px}
+ .judgeDemo .judgeMain {padding-block:12px}
+}
+
+/* Phone entry and takeaway share the same compact frame. */
+.judgeBookend { min-height:100svh; padding-bottom:env(safe-area-inset-bottom) }
+.judgeBrand, .judgeBookend .judgeMain { width:min(94%,620px); margin-inline:auto }
+.judgeBrand { display:flex; align-items:center; justify-content:space-between; padding:10px 6px }
+.judgeBookend button { min-height:44px; touch-action:manipulation }
+.judgeBookend .judgeMain { padding-block:8px 14px }
+.judgeBookend .judgeStepCard { padding:clamp(14px,4vw,28px); border-radius:24px }
+.judgeHero { background:linear-gradient(125deg,#103e34,#245f50); color:white; padding:20px; border-radius:17px }
+.judgeHero span { display:flex; align-items:center; gap:6px; font-size:13px; color:#c4f2d2 }
+.judgeHero .icon { width:17px; height:17px }
+.judgeIntro .judgeHero h1 { color:white; line-height:1.1; font-size:clamp(27px,7vw,42px); text-wrap:balance }
+.judgeHero p { margin:0; line-height:1.4; font-size:15px; color:#eefbf4 }
+.judgeIntro .judgeChoices { margin-top:14px; gap:10px }
+.judgeIntro .judgeChoice { min-height:76px; padding:14px; text-align:start; gap:4px 12px; grid-template-columns:26px minmax(0,1fr) }
+.judgeIntro .judgeChoice .icon { align-self:center }
+.judgeStart { display:grid; min-height:48px; align-items:center; text-align:center; margin-top:12px; color:var(--forest); font-weight:650 }
+.judgeStart button { min-height:50px; justify-content:center }
+.judgeBookend .judgeLinks,.judgeBookend .judgePrivacy {margin:4px 0}
+.judgeDelta {display:grid; grid-template-columns:1fr 1fr; border-top:1px solid #ffffff55; margin-top:8px; padding-top:12px; gap:8px; font-size:13px}
+.judgeDelta b { display:block; margin-top:4px; font-size:clamp(16px,4vw,21px) }
+.judgeFinal .judgeGain {margin-block:12px}
+.judgeFinal p { margin-block:8px; font-size:14px }
+@media(max-width:520px){
+  .judgeIntro .judgeChoices {grid-template-columns:1fr}
+  .judgeBookend .judgeActions button { padding-inline:10px; font-size:14px }
+  .judgeBookend .judgeLinks button { padding-inline:6px }
+  .judgeBookend .judgeHero { padding:16px }
+}
+.judgeBookend .judgeBrand { width:100%; max-width:none; padding-inline:max(5%,calc((100% - 600px)/2)); background:#203c36 }
+@media(max-width:380px) {
+  .judgeBookend .judgeFinal .judgeActions {display:grid; grid-template-columns:1fr 1fr; gap:6px}
+  .judgeBookend .judgeFinal .judgeActions button {padding-inline:4px; font-size:13px; gap:4px}
+  .judgeFinal .judgeActions .icon {display:none}
+  .judgeFinal .judgeGain {padding:13px; margin-block:9px}
+  .judgeFinal .judgeGain span {font-size:14px}
+  .judgeFinal .judgeDelta {padding-top:8px; margin-top:4px}
+}
+.judgeBookend .judgeBrand .quickLogo, .judgeBookend .judgeBrand .quickLogo span, .judgeBookend .judgeBrand .quickLang { color:#fff; background:transparent; border-color:#c4f2d2 }

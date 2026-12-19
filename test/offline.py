@@ -6,6 +6,8 @@ def check(b, direct=False):
     path = (ROOT / "dist/LO-offline.html").as_uri()
     u = UI(b, path, open_page=False)
     p = u.p
+    # Keep the dated CSV import and its expected closing balance in the same window.
+    p.clock.set_fixed_time("2026-12-18T09:00:00Z")
     # WebKit's simulated offline switch also disables reading local files.
     # Deny every HTTP(S) request there and assert that none were attempted.
     p.route("http://**", lambda route: route.abort())

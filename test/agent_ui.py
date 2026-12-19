@@ -252,6 +252,125 @@ def company_chat_handoff(b,url):
     p.close()
     print('PASS company chat to scenario setup',flush=True)
 
+def chat_language_switch(b,url):
+    u=UI(b,url,open_page=False)
+    p=u.p
+    p.set_default_timeout(5500)
+    calls=[]
+    p.route('**/api/mode',lambda r:r.fulfill(json={'configured':True}))
+    def route(r):
+        body=r.request.post_data_json
+        calls.append(body)
+        language=body['language']
+        if len(calls)==1:
+            assert body['context'] is None
+            assert body['track']=='personal'
+        else:
+            assert len(calls)==2
+            assert body['language']!=calls[0]['language']
+            assert body['history'][-2]['content']==(
+                'We can compare options without changing your plan.'
+                if calls[0]['language']=='en'
+                else 'نقدر نقارن الخيارات بدون تغيير خطتك.'
+            )
+        reply=(
+            'We can compare options without changing your plan.'
+            if language=='en'
+            else 'نقدر نقارن الخيارات بدون تغيير خطتك.'
+        )
+        r.fulfill(json={'revision':body['revision'],'reply':reply,'suggestions':[]})
+    p.route('**/api/agent-chat',route)
+    p.goto(url)
+    u.click('chat')
+    p.wait_for_selector('#loChatForm')
+    first_language=p.locator('html').get_attribute('lang')
+    first_message=(
+        'How can I protect my reserve?'
+        if first_language=='en'
+        else 'شلون أحافظ على احتياطيي؟'
+    )
+    p.fill('#chatInput',first_message)
+    p.click('#loChatForm [type=submit]')
+    p.wait_for_selector('.chatMessage.assistant')
+    u.click('close')
+    u.click('lang')
+    u.click('chat')
+    p.wait_for_selector('#loChatForm')
+    second_language='ar' if first_language=='en' else 'en'
+    second_message=(
+        'شلون أحافظ على احتياطيي؟'
+        if second_language=='ar'
+        else 'How can I protect my reserve?'
+    )
+    p.fill('#chatInput',second_message)
+    p.click('#loChatForm [type=submit]')
+    p.locator('.chatMessage.assistant').nth(1).wait_for()
+    assert len(calls)==2
+    assert calls[1]['language']==second_language
+    assert not u.errors,u.errors
+    p.close()
+    print('PASS chat language switch preserves session',flush=True)
+
+def judge_chat_entry(b,url):
+    for track in ('personal','company'):
+        u=UI(b,url,open_page=False)
+        p=u.p
+        p.set_default_timeout(5500)
+        calls=[]
+        guided=[]
+        p.route('**/api/mode',lambda r:r.fulfill(json={'configured':True}))
+        def route(r):
+            body=r.request.post_data_json
+            if body.get('guided'):
+                guided.append(body)
+                assert body['track']==track and set(body)=={'guided','track','language','revision'}
+                return r.fulfill(json={'revision':body['revision'],'reply':
+                    'When should the second group begin?' if track=='company' else 'What is the laptop price?'})
+            calls.append(body)
+            assert body['track']==track
+            if track=='company':
+                assert body['context']['scenario']=='hire'
+                reply='We can shape that into a company cash-flow test.'
+                idea='Explore a hiring plan'
+            else:
+                assert body['context']['stage']=='setup'
+                assert body['context']['changeCount']==0
+                assert body['context']['scenario']=='none'
+                reply='We can test a purchase against the fictional baseline.'
+                idea='Try a one-time purchase'
+            r.fulfill(json={
+                'revision':body['revision'],
+                'reply':reply,
+                'suggestions':[idea]
+            })
+        p.route('**/api/agent-chat',route)
+        p.goto(url+'/#judge')
+        u.click('judgeTrack-'+track)
+        for step in range(3):
+            if step==1:
+                p.wait_for_selector('[data-act=judgeAlt]')
+                assert len(guided)==1 and 'Live AI' in u.text('.judgeDescription')
+            assert p.locator('[data-act="judgeChat"]').count()==1
+            u.fits()
+            if step<2:
+                u.click('judgeNext')
+        u.click('judgeChat')
+        p.wait_for_selector('#loChatForm')
+        p.fill('#chatInput','What should I test next?')
+        p.click('#loChatForm [type=submit]')
+        p.wait_for_selector('.chatMessage.assistant')
+        assert len(calls)==1
+        assert p.locator('[data-act^="chatTest-"]').count()==1
+        u.click('close')
+        assert p.url.endswith('#judge') and p.locator('.judgeMetrics').is_visible()
+        u.click('judgeNext','judgeStress','judgeChat')
+        assert p.locator('.chatMessage.assistant').is_visible()
+        u.click('close','judgeFinish')
+        assert p.locator('.judgeFinal').is_visible()
+        assert not u.errors,u.errors
+        p.close()
+        print('PASS judge chat track',track,flush=True)
+
 if __name__=='__main__':
     proc,url=server()
     try:
@@ -265,6 +384,8 @@ if __name__=='__main__':
                 guided_goal(b,url+'/',lang)
             chat_handoff(b,url+'/')
             company_chat_handoff(b,url+'/')
+            chat_language_switch(b,url+'/')
+            judge_chat_entry(b,url)
             b.close()
     finally:
         proc.terminate()

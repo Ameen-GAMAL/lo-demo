@@ -65,7 +65,13 @@ function safeText(s, language) {
       s
     )
   )
-  check(language === 'ar' ? /[\u0621-\u064A]/.test(s) : /[a-z]/i.test(s))
+  const hasLanguage =
+    language === 'ar'
+      ? /[\u0621-\u064A]/.test(s)
+      : language === 'en'
+        ? /[a-z]/i.test(s)
+        : /[\u0621-\u064A]|[a-z]/i.test(s)
+  check(hasLanguage)
   return s.trim()
 }
 const shape = (properties) => ({
@@ -124,6 +130,25 @@ export function agentRequest(path, b) {
   const domain = tracks[track]
   const lang = language === 'ar' ? 'natural, concise Gulf Arabic' : 'plain English'
   if (path === '/api/agent-chat') {
+    if (b.guided === true) {
+      check(Object.keys(b).sort().join() === 'guided,language,revision,track')
+      const hiring = track === 'company'
+      return {
+        input: { track, decision: hiring ? 'Six January hires or two groups?' : 'Buy a laptop this Thursday?' },
+        prompt: 'You are LŌ. Ask one short clarification question in ' + lang +
+          (hiring ? ' about when the second group of hires should start.' : ' about the price of the laptop.') +
+          ' End with a question mark. No introduction, figures, dates, options or advice.',
+        schema: shape({ reply: { type: 'string' } }),
+        validate(data) {
+          const reply = safeText(data.reply, language)
+          check(reply.length <= 100 && /^[^?؟]+[?؟]$/.test(reply))
+          check(hiring
+            ? /second|next|remaining|ثاني|متبقي/i.test(reply) && /when|month|time|start|متى|شهر|موعد|توقيت/i.test(reply)
+            : /cost|price|how much|سعر|تكلف|كم|ثمن/i.test(reply))
+          return { revision, reply }
+        },
+      }
+    }
     check(Object.keys(b).sort().join() === 'context,history,language,revision,track')
     check(Array.isArray(b.history) && b.history.length >= 1 && b.history.length <= 8)
     const history = b.history.map((message, index) => {
@@ -134,7 +159,7 @@ export function agentRequest(path, b) {
           message.role === (index % 2 === 0 ? 'user' : 'assistant')
       )
       if (message.role === 'user') cleanNote(message.content)
-      else safeText(message.content, language)
+      else safeText(message.content, null)
       return { role: message.role, content: message.content.trim() }
     })
     check(history.at(-1).role === 'user')

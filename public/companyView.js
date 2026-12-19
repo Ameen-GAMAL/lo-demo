@@ -135,9 +135,9 @@ function reviewCompany(b, configured) {
    <div class="agentMode"><small>${agentNotice(configured)}</small>${configured ? btn('localCompany', t('Use offline rules', 'احسب محليًا'), 'offline', 'link') : ''}</div>
    ${b.failure ? `<p role="alert" class="amber">${esc(b.failure)}</p>` : ''}
  </form>
- <div class="exampleRow" role="group" aria-label="${t('Example questions', 'أمثلة للأسئلة')}">
- <span>${t('Try an example', 'جرّب مثال')}</span>
- ${paths.map((k, i) => btn('case-' + k, label()[k], ['users', 'file', 'house'][i], 'exampleChip')).join('')}
+  <div class="exampleRow" role="group" aria-label="${t('Choose a decision to test', 'اختر قرارًا لاختباره')}">
+  <span>${t('Choose a decision', 'اختر قرارًا')}</span>
+  ${paths.map((k, i) => btn('case-' + k, label()[k], ['users', 'file', 'house'][i], 'chip exampleChip', pressed(b.preset === k))).join('')}
  </div>
  <div id="companyData" ${b.showHistory ? '' : 'hidden'}>
   <section class="companyPast">
@@ -159,7 +159,7 @@ function reviewCompany(b, configured) {
  }
  <div class="spread balanceNow"><span>${t('January opening cash', 'رصيد أول يناير')}${!b.manual && x.opening !== companySeed.opening ? ' · ' + t('edited', 'معدّل') : ''}</span><strong>${cash(x.opening)}</strong></div>
  </div>
- <div class="businessBasis"><div class="spread"><h2>${t('Monthly forecast', 'التوقع الشهري')}</h2>${btn('editBase', t('Edit costs & cash', 'تعديل المبالغ'), 'sliders', 'link')}</div>
+  <div class="businessBasis"><div class="spread"><h2>${t('Company baseline · monthly forecast', 'خط أساس الشركة · التوقع الشهري')}</h2>${btn('editBase', t('Edit costs & cash', 'تعديل المبالغ'), 'sliders', 'link')}</div>
  ${item(t('Client collections', 'تحصيلات العملاء'), cash(collected(x)))}
  ${item(label().payroll + ' · ' + t('20th', 'يوم 20'), cash(-x.payroll))}
  ${item(t('Rent, systems & commitments', 'إيجار وبرامج والتزامات'), cash(x.payroll - operating(x)))}
@@ -391,7 +391,32 @@ const summary = (r) => {
       : ''
   return { headline, body: effect + contrast + burn, limit, detail }
 }
+function companyHome(b) {
+  const {x,months} = b
+  const {base} = compareCompany(x,'hire',months,'normal')
+  const figures = [
+    [t('Opening cash','رصيد البداية'),x.opening],
+    [t('Monthly collections','التحصيل الشهري'),collected(x)],
+    [t('Monthly costs','المصاريف الشهرية'),operating(x)],
+    [t('Reserve','الاحتياطي'),x.reserve],
+    [t('Lowest cash','أدنى رصيد'),base.low],
+    [t('Closing cash','الرصيد الختامي'),base.close],
+  ]
+  return `<main class="business companyHome">
+    <section class="judgeStepCard">
+      <div class="judgeStepEyebrow">${icon('bank')}${companyName(b)}</div>
+      <h1>${t('Company home','الرئيسية للشركة')}</h1>
+      <p>${digits(months)} ${t('months · Baseline before decisions and stress tests','أشهر · الخطة الأساسية قبل القرارات واختبارات الضغط')}</p>
+      <dl class="judgeMetrics">${figures.map(([name,value])=>`<div class="judgeMetric"><dt>${name}</dt><dd>${cash(value)}</dd></div>`).join('')}</dl>
+      <p class="judgeAdvice">${base.feasible?t('Reserve maintained','الاحتياطي محفوظ'):t('Reserve gap','عجز الاحتياطي')} · ${cash(Math.abs(base.low-x.reserve))}</p>
+      <div class="judgeActions">
+        ${b.lastKind ? btn('resumeCompany',t('Return to result','العودة للنتيجة'),'prev','border') : btn('resumeCompany',t('Return to question','العودة للسؤال'),'prev','border')}
+        ${btn('newQuestion',t('New question','سؤال جديد'),'plus','primary')}
+      </div>
+    </section></main>`
+}
 export function companyPage(b, configured) {
+  if (b.overview) return companyHome(b)
   if (b.edit) return editor(b)
   if (!b.kind) return reviewCompany(b, configured)
   return results(b, configured)
@@ -449,8 +474,8 @@ function figures(r, p) {
  <small class="${p.feasible ? 'good' : 'amber'}">${p.feasible ? icon('tick') : icon('alert')}${p.feasible ? t('Reserve intact', 'الاحتياطي محفوظ') : t('Short by ', 'نقص ') + cash(p.missing)}</small>
  </button>`
 }
-function ledger(r, p) {
-  return `<section class="auditCompany panel"><h2>${icon('book')}${pathName(r, p)} · ${t('Monthly cash ledger', 'السجل الشهري')}</h2>
+ function ledger(r, p) {
+   return `<section class="auditCompany panel" id="company-ledger"><h2>${icon('book')}${pathName(r, p)} · ${t('Monthly cash ledger', 'السجل الشهري')}</h2>
  <p>${t('Choose a month to trace every receipt and payment. The low includes opening cash and all movements within the month.', 'اختر شهرًا لتتبّع كل حركة. أدنى رصيد يشمل رصيد البداية وكل حركة خلال الشهر.')}</p>
  <div class="ledgerLabels">${[t('Month', 'الشهر'), t('Collected', 'المحصّل'), t('Spent', 'المصروف'), t('Lowest', 'الأدنى'), t('Closing', 'الختامي')].map((x) => `<b>${x}</b>`).join('')}</div>
  ${p.monthly
@@ -534,11 +559,16 @@ function results(b, configured) {
         : l[r.kind]
   return `<main class="business report">
  <div class="caseNav">${back()}${btn('newQuestion', t('New question', 'سؤال جديد'), 'plus', 'link')}${change()}</div>
+  <nav class="companyResultNav" aria-label="${t('Result sections', 'أقسام النتيجة')}">
+    <a href="#company-comparison">${icon('flow')}${t('Impact', 'الأثر')}</a>
+    <a href="#company-review">${icon('protect')}${t('Review', 'المراجعة')}</a>
+    <a href="#company-ledger">${icon('book')}${t('Monthly ledger', 'السجل الشهري')}</a>
+  </nav>
  ${viewTitle(b, title, caption(r), btn('editScenario', r.kind === 'hire' ? t('Edit teams', 'تعديل الفرق') : t('Edit plan', 'عدّل الخطة'), 'sliders', 'border') + btn('editBase', t('Company costs', 'تكاليف الشركة'), 'wallet', 'border'))}
  <div class="caseTools"><div class="horizon">${(r.kind === 'custom' && Math.max(b.x.startMonth, b.x.compareMonth) > 6 ? [12] : [6, 12]).map((n) => btn('period-' + n, digits(n) + t(' months', n === 6 ? ' أشهر' : ' شهرًا'), '', '', pressed(b.months === n))).join('')}</div>
  <div class="shockButtons">${stresses.map((k) => btn('shock-' + k, l[k], '', '', pressed(k === b.shock))).join('')}</div></div>
  <div class="caseBody">
- <section class="bizGraph panel">
+  <section class="bizGraph panel" id="company-comparison">
  <div class="spread"><h2>${t('Lowest cash each month', 'أدنى رصيد كل شهر')}</h2><small>${year()} · KD</small></div>
  <div class="caseTiles">${variants(r)
    .map((p) => figures(r, p))
@@ -551,7 +581,7 @@ function results(b, configured) {
  ${item(t('Extra spend', 'تكلفة إضافية'), cash(chosen.cost))}
  </div>
  </section>
- <aside class="bizInsight">
+  <aside class="bizInsight" id="company-review">
  <div class="quickEyebrow">${icon('spark')}${b.answer?.explanation ? t('LŌ · AI explanation', 'لو · تفسير الذكاء الاصطناعي') : b.answer?.operation ? t('LŌ · AI-selected test', 'لو · اختبار اختاره الذكاء الاصطناعي') : t('LŌ · Cash check', 'لو · فحص السيولة')}</div>
  <h2>${note.headline}</h2><p>${note.body}</p>
  ${b.answer ? narrative(b.answer, b.answer.error ? '' : pathName(r, { variant: b.answer.plan, start: b.answer.start })) : ''}
@@ -703,6 +733,14 @@ export async function companyAction(b, id, redraw, render) {
   }
   b.controller?.abort()
   b.controller = null
+  if (id === 'companyHome' || id === 'resumeCompany') {
+    b.overview = id === 'companyHome'
+    if (b.overview) {
+      b.lastKind = b.kind
+      b.kind = null
+    } else b.kind = b.lastKind
+    return redraw()
+  }
   if (!id.startsWith('inspect-') && !['bizCancel', 'editBase', 'editScenario'].includes(id))
     b.answer = null
   if (id === 'bizCancel' || id === 'businessBack' || id === 'newQuestion' || id.startsWith('case-'))
@@ -714,6 +752,10 @@ export async function companyAction(b, id, redraw, render) {
     b.kind = null
     b.showHistory = false
     if (id === 'newQuestion') {
+      b.overview = false
+      b.lastKind = null
+      b.shock = 'normal'
+      b.selected = ''
       b.question = ''
       b.preset = null
     }

@@ -57,6 +57,7 @@ def check(b, url):
     p.wait_for_selector('.mode:has-text("configured")')
     responses.extend(["read", "next"])
     c("note", "eg-1", "read")
+    p.wait_for_selector('dialog:has-text("Live AI")')
     assert "Live AI" in u.text("dialog")
     u.values(-20, 30)
     c("apply")

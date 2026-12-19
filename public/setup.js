@@ -43,7 +43,7 @@ function welcome(cloud = {}) {
     ${path('generate', 'wallet', t('Personal', 'قرار شخصي'), t('Can I buy a laptop and still cover my bills?', 'أقدر أشتري لابتوب وأغطي التزاماتي؟'), t('Try personal demo', 'جرّب كفرد'), t('Flow: history · budget · purchase test', 'المسار: السجل · الميزانية · تجربة الشراء'))}
     ${path('company', 'company', t('Company', 'قرار شركة'), t('Can we grow the team and still cover payroll?', 'نقدر نوسّع الفريق ونغطّي الرواتب؟'), t('Try company demo', 'جرّب كشركة'), t('Flow: starting cash · company decision · reserve result', 'المسار: السيولة · قرار الشركة · أثر الاحتياطي'))}
     </div>
-    ${btn('tour', t('30-second guided tour', 'جولة في 30 ثانية') + icon('next'), 'clock', 'link tourLink')}
+    ${btn('judgeDemo', t('Guided judge demo', 'تجربة موجهة للقضاة') + icon('next'), 'clock', 'link tourLink')}
     <div class="personalSetup"><span>${t('Set up your own twin', 'إعداد توأمك المالي')}</span>
     ${btn('manualSetup', t('Personal setup', 'إعداد شخصي'), 'sliders', 'link')}
     ${btn('setupCompany', t('Company setup', 'إعداد شركة'), 'bank', 'link')}
@@ -175,6 +175,9 @@ export function setupPage(state, s, configured, profiles = {}, plan, cloud = {})
     !state.agent &&
     (b ? !b.edit && !b.kind : state.step === 2 && state.draft)
   const controls =
+    (b && !b.edit && !b.overview && !state.saving && !state.working
+      ? btn('companyHome', t('Company home', 'الرئيسية للشركة'), 'house', 'link')
+      : '') +
     (profiles.active && !state.dashboard && !state.working && !state.saving
       ? btn('profileHome', t('My home', 'الرئيسية'), 'house', 'link')
       : '') +
@@ -194,7 +197,7 @@ export function setupPage(state, s, configured, profiles = {}, plan, cloud = {})
       ${state.saving ? '' : journeyProgress(journeyStep)}
       <div class="quickTools">${!state.working && !state.saving && !state.agent && ((b && !b.kind) || (!b && step === 2)) ? btn('exitCompany', t('Change twin', 'تغيير التوأم'), 'twin', 'link') : ''}${!state.saving && !state.working ? btn('chat', t('Chat', 'دردشة'), 'spark', 'link', 'aria-label="' + t('Chat with LŌ', 'دردش مع لو') + '"') : ''}${btn('account', t('Cloud account', 'الحساب السحابي'), 'shield', 'link', 'aria-label="' + t('Cloud account', 'الحساب السحابي') + '"')}${btn('lang', t('العربية', 'English'), 'globe', 'quickLang', 'aria-label="' + t('Switch to Arabic', 'التبديل للإنجليزية') + '"')}</div>
     </header>
-    ${state.saving ? '' : journeyPrompt(journeyStep, { saved: state.dashboard })}
+     ${state.saving || b?.overview ? '' : journeyPrompt(journeyStep, { saved: state.dashboard, company: !!state.business || (state.dashboard && profiles.active === 'company') })}
     ${controls ? '<div class="loControls">' + controls + '</div>' : ''}
     ${state.dashboard ? profileHome(profiles) : state.saving ? profileForm(state, profiles) : state.working ? loading(state.working) : state.agent ? personalReview(state.agent, s, plan) : state.business ? companyPage(state.business, configured) : step === 0 ? welcome(cloud) : step === 1 ? setupFields(state.draft, state.editing) : ask(state, s, configured)}
     <footer>${icon('shield')}${t('Fictional data only · No bank connection · Only saved setups persist', 'بيانات افتراضية فقط · لا يوجد ربط بنكي · تبقى الإعدادات المحفوظة فقط')}</footer>

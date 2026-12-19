@@ -2,6 +2,34 @@
 
 Use the [bilingual speaker cards](Presenter.pdf) beside the actual app. All names, transactions, promises and bank records are fictional. Choose the correct mode description before starting. The offline reader uses local examples and rules. A private live run uses OpenRouter only for explicitly requested operations.
 
+## Judge poster and 60-second demo
+
+**Poster copy**
+
+> LŌ | Financial Twin  
+> Test company decisions before you commit cash.  
+> AI financial agent · company scenarios · cash-flow review  
+> Hiring waves · software · branch expansion · delayed collections  
+> AI frames the question → local simulator checks the cash impact → you decide  
+> Choose → Set up → Test → Review  
+> Arabic + English · KD examples · Fictional data · No bank connected  
+> Scan to test LŌ yourself
+
+Point the QR code to the stable public Replit address `https://lo-financial-twin.replit.app/#judge` after publishing the judge-demo build. It opens the guided flow directly; the current public build must be updated before the QR is shared.
+
+**Competitive positioning guardrail:** Describe LŌ as a conversation-to-simulation decision rehearsal layer—not as the best, first, or only GCC finance app. Public pages for Wafeq, Zoho Books UAE, and Xero AE emphasize accounting and related invoicing, banking, reporting, and business operations. LŌ's defensible distinction is its specific flow: an AI agent clarifies a company question and suggests a test, a deterministic local simulator checks modeled cash timing against a reserve, and the user decides whether to apply anything. This prototype is Arabic/English and uses KD examples; it is not a GCC compliance or banking integration claim.
+
+Public comparison references: [Wafeq](https://www.wafeq.com/), [Zoho Books UAE](https://www.zoho.com/ae/books/), and [Xero AE](https://www.xero.com/ae/).
+
+The judge demo is a four-screen sequence:
+
+1. **Choose** Personal or Company.
+2. **Set up** by reviewing the fixed fictional baseline.
+3. **Test** one decision: a purchase before payday, or hiring six people at once versus in stages.
+4. **Review** the lowest simulated balance against the reserve. Back and Continue keep the sequence focused; nothing changes a saved plan. **Chat with LŌ** opens a session-only conversation to explore another question.
+
+**Opening line:** “LŌ lets you chat through a personal or company decision, test one change, and compare its cash-flow impact before applying anything.”
+
 ## A short walkthrough for the judging panel
 
 Ask one judge to play the CTO. Give them the controls and ask whether a business collecting KD 34,000 and spending KD 27,000 every month can add six people.

@@ -580,6 +580,8 @@ def company_journey(b, url):
     p, c = u.p, u.click
     p.goto(url)
     c("company")
+    assert p.locator(".journeySteps [aria-current=step]").get_attribute("data-journey-step") == "test"
+    assert "Choose one company decision to test" in u.text(".journeyPrompt")
     assert p.input_value("#companyQuestion") == ""
     assert not p.locator(".companyPast").is_visible()
     assert not p.locator(".report").count()
@@ -587,8 +589,17 @@ def company_journey(b, url):
     assert "KD 63,000" in u.text(".companyPast")
     c("toggleHistory","case-hire")
     assert "3 engineers" in p.input_value("#companyQuestion")
+    c("toggleHistory","editBase")
+    assert p.locator(".journeySteps [aria-current=step]").get_attribute("data-journey-step") == "setup"
+    c("bizCancel")
+    assert p.locator(".journeySteps [aria-current=step]").get_attribute("data-journey-step") == "test"
     assert not p.locator(".report").count()
     p.click("#companyAsk [type=submit]")
+    assert p.locator(".journeySteps [aria-current=step]").get_attribute("data-journey-step") == "review"
+    assert "Review the reserve impact" in u.text(".journeyPrompt")
+    assert p.locator(".companyResultNav a").count() == 3
+    p.locator('.companyResultNav a[href="#company-ledger"]').click()
+    assert p.url.endswith("#company-ledger")
     assert "KD 21,800" in u.text(".bizInsight")
     assert "4 of 6" in u.text(".cashWhy")
     c("inspect-now", "book-1")
@@ -768,12 +779,34 @@ def journey(b, url):
     print("PASS shared decision journey across overview and review states", flush=True)
 
 
+def hash_navigation(b, url):
+    p = b.new_page()
+    try:
+        p.goto(url)
+        def visible(selector):
+            p.locator(selector).first.wait_for(timeout=4000)
+        visible(".welcome")
+        for route, selector in [("demo", ".quickOptions"), ("overview", ".homeHead"),
+                                ("chalet", "#app .amount strong"), ("judge", "[data-act=judgeTrack-personal]")]:
+            p.evaluate("hash => location.hash = hash", route)
+            visible(selector)
+        p.go_back()
+        visible("#app .amount strong")
+        p.go_forward()
+        visible("[data-act=judgeTrack-personal]")
+        p.reload()
+        visible("[data-act=judgeTrack-personal]")
+        print("PASS hash navigation, history and refresh", flush=True)
+    finally:
+        p.close()
+
+
 def run():
     proc, url = server()
     try:
         with sync_playwright() as pw:
             b = launch(pw)
-            for test in [company_question, company_journey, setup_journey, quick_demo, planner, journey, chalet, review, importing, secondary]:
+            for test in [hash_navigation, company_question, company_journey, setup_journey, quick_demo, planner, journey, chalet, review, importing, secondary]:
                 test(b, url)
             b.close()
     finally:

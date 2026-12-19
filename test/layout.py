@@ -2,7 +2,10 @@ from browser import *
 
 
 def layouts(b, url):
-    u = UI(b, url, 390, 844, True)
+    u = UI(b, url, 390, 844, True, open_page=False)
+    # Match the fixed sample CSV billing window used by the offline test.
+    u.p.clock.set_fixed_time("2026-12-18T09:00:00Z")
+    u.open()
     p = u.p
     c = u.click
     issues = []
